@@ -1,0 +1,9 @@
+__ci_last_regenerate|i:1794723938;_ci_previous_url|s:32:"http://localhost:8080/index.php/";_ci_old_input|a:2:{s:3:"get";a:0:{}s:4:"post";a:5:{s:14:"csrf_test_name";s:32:"4fa37048d50ec1ebbcc5f8bfab2de446";s:4:"nama";s:5:"ilham";s:11:"no_whatsapp";s:9:"089123456";s:5:"email";s:18:"masuk123@gmail.com";s:8:"password";s:6:"000ppp";}}__ci_vars|a:4:{s:13:"_ci_old_input";s:3:"old";s:21:"_ci_validation_errors";s:3:"old";s:5:"error";s:3:"old";s:10:"active_tab";s:3:"old";}_ci_validation_errors|a:1:{s:11:"no_whatsapp";s:32:"Nomor WhatsApp minimal 10 digit.";}error|s:241:"<!-- DEBUG-VIEW START 1 SYSTEMPATH\Validation\Views\list.php -->
+	<div class="errors" role="alert">
+		<ul>
+					<li>Nomor WhatsApp minimal 10 digit.</li>
+				</ul>
+	</div>
+
+<!-- DEBUG-VIEW ENDED 1 SYSTEMPATH\Validation\Views\list.php -->
+";active_tab|s:6:"daftar";

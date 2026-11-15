@@ -1,0 +1,209 @@
+/* ============================================================================
+    CSS KHUSUS HALAMAN Views/auth/login.php (LOGIN & DAFTAR)
+    Pendekatan: Mobile-First (Nyaman di layar HP maupun Desktop)
+   ============================================================================ */
+
+/* Reset dasar agar ukuran padding tidak melebarkan kotak */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background-color: #f4f3f8; /* Latar belakang abu-abu keunguan lembut */
+    color: #1f2937;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+/* Pembungkus utama berukuran maksimal menyerupai layar ponsel (420px) */
+.auth-container {
+    width: 100%;
+    max-width: 420px;
+}
+
+/* Bagian Judul & Logo di atas kartu */
+.auth-header {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.brand-badge {
+    width: 64px;
+    height: 64px;
+    background-color: #6d28d9; /* Warna ungu utama sesuai identitas UI Anda */
+    color: #ffffff;
+    font-size: 32px;
+    border-radius: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto 12px auto;
+    box-shadow: 0 8px 16px rgba(109, 40, 217, 0.2);
+}
+
+.auth-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.auth-header p {
+    font-size: 13px;
+    color: #6b7280;
+    margin-top: 4px;
+}
+
+/* Kotak Notifikasi Sukses & Error */
+.alert {
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.alert-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.alert-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+/* Merapikan daftar bullet error bawaan CI4 listErrors() */
+.alert-error ul {
+    margin-left: 18px;
+}
+
+/* Kartu Putih Tempat Form */
+.auth-card {
+    background-color: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+}
+
+/* Navigasi Tab Masuk & Daftar */
+.tab-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background-color: #f3f4f6;
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 22px;
+}
+
+.tab-btn {
+    border: none;
+    background: transparent;
+    padding: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #6b7280;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tab-btn.active {
+    background-color: #ffffff;
+    color: #6d28d9;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Menyembunyikan form yang sedang tidak aktif */
+.auth-form {
+    display: none;
+}
+
+.auth-form.active {
+    display: block;
+}
+
+/* Pengaturan Input Form */
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.optional-text {
+    font-weight: 400;
+    color: #9ca3af;
+    font-size: 12px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 12px;
+    font-size: 14px;
+    color: #111827;
+    transition: border-color 0.2s ease;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: #6d28d9;
+}
+
+/* Pembungkus Input Password + Ikon Mata */
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-wrapper input {
+    padding-right: 44px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.toggle-password:hover {
+    opacity: 1;
+}
+
+/* Tombol Utama Ungu */
+.btn-primary {
+    width: 100%;
+    padding: 13px;
+    background-color: #6d28d9;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background-color 0.2s ease;
+}
+
+.btn-primary:hover {
+    background-color: #5b21b6;
+}
