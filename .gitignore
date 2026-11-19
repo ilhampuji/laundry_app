@@ -1,0 +1,20 @@
+# File rahasia database & API (Jangan pernah di-push ke GitHub)
+.env
+
+# Folder pustaka Composer
+/vendor/
+
+# File log, sesi, dan debugbar sementara CodeIgniter 4
+/writable/cache/*
+!/writable/cache/index.html
+/writable/logs/*
+!/writable/logs/index.html
+/writable/session/*
+!/writable/session/index.html
+/writable/debugbar/*
+!/writable/debugbar/.gitkeep
+/writable/uploads/*
+!/writable/uploads/index.html
+
+# File foto upload saat pengujian lokal
+/public/uploads/*

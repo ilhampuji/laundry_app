@@ -21,3 +21,8 @@ $routes->post('/auth/login', 'Auth::prosesLogin');
 
 // Saat tombol Keluar diklik, jalankan fungsi logout() di Controller Auth
 $routes->get('/auth/logout', 'Auth::logout');
+
+// =================================
+// RUTER MODUL PELANGGAN (USER)
+//==================================
+$routes->get('/user/home', 'User::home');

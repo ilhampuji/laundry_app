@@ -1,0 +1,248 @@
+<!-- variabel di bawah ini di panggil dari app/controllers/User.php  -->
+<?php
+/**
+ * @var string     $nama_user      Nama pengguna diambil dari Controller/User.php
+ * @var array      $layanan_kiloan Daftar layanan kiloan diambil dari Controller/User.php
+ * @var array      $layanan_satuan Daftar layanan satuan diambil dari Controller/User.php
+ * @var array|null $pesanan_aktif  Data pesanan aktif diambil dari Controller/User.php
+ */
+
+// Kelompokkan layanan Kiloan berdasarkan kecepatan (Reguler vs Kilat)
+$kiloanReguler = array_filter($layanan_kiloan, fn($item) => strtolower($item['kecepatan']) === 'reguler');
+$kiloanKilat   = array_filter($layanan_kiloan, fn($item) => strtolower($item['kecepatan']) === 'kilat');
+
+// Kelompokkan layanan Satuan berdasarkan kecepatan (Reguler vs Kilat)
+$satuanReguler = array_filter($layanan_satuan, fn($item) => strtolower($item['kecepatan']) === 'reguler');
+$satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['kecepatan']) === 'kilat');
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beranda - Laundry Nasywa</title>
+    <link rel="stylesheet" href="<?= base_url('css/home.css'); ?>">
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- =============================================================== -->
+        <!-- 1. HEADER SAPAAN PENGGUNA & TOMBOL KELUAR                       -->
+        <!-- =============================================================== -->
+        <header class="home-header">
+            <div class="user-greeting">
+                <span class="greeting-sub">Selamat datang kembali,</span>
+                <h1><?= esc((string) ($nama_user ?? 'Pelanggan')); ?> 👋</h1>
+            </div>
+            <button type="button" id="btnOpenLogout" class="btn-logout" title="Keluar Akun">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                <span>Keluar</span>
+            </button>
+        </header>
+
+        <!-- Bar Alamat Outlet & Tautan Google Maps -->
+        <div class="outlet-location-bar">
+            <div class="location-info">
+                <span class="loc-pin">📍</span>
+                <span>Laundry Nasywa </span>
+            </div>
+            <a href="https://maps.app.goo.gl/KbnzJ5TZ9BXVWxKXA?g_st=ac" target="_blank" rel="noopener" class="btn-maps-mini">
+                Google Maps
+            </a>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- 2. KARTU STATUS PESANAN AKTIF (JIKA PELANGGAN SEDANG ORDER)     -->
+        <!-- =============================================================== -->
+        <?php if (!empty($pesanan_aktif)) : ?>
+            <section class="active-order-card">
+                <div class="order-card-top">
+                    <span class="badge-status"><?= esc($pesanan_aktif['status_pesanan']); ?></span>
+                    <span class="invoice-code"><?= esc($pesanan_aktif['kode_invoice']); ?></span>
+                </div>
+                <p class="order-card-desc">
+                    Jadwal Jemput: <strong><?= esc($pesanan_aktif['tanggal_pickup']); ?></strong> (<?= esc($pesanan_aktif['jam_pickup']); ?>)
+                </p>
+                <a href="<?= base_url('user/detail/' . $pesanan_aktif['id']); ?>" class="link-detail">
+                    Lihat Detail & Pembayaran →
+                </a>
+            </section>
+        <?php endif; ?>
+
+        <!-- =============================================================== -->
+        <!-- 3. BANNER UTAMA & TOMBOL MULAI PESAN                            -->
+        <!-- =============================================================== -->
+        <section class="hero-banner">
+            <div class="hero-text">
+                <h2>Cucian Menumpuk?</h2>
+                <p>Kurir kami siap menjemput ke depan pintu rumah Anda hari ini.</p>
+                <a href="<?= base_url('user/order'); ?>" class="btn-order-now">
+                    + Buat Pesanan Baru
+                </a>
+            </div>
+            <div class="hero-icon">🧺</div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 4. DAFTAR LAYANAN & HARGA (SATU KOTAK PER KATEGORI SESUAI UI)   -->
+        <!-- =============================================================== -->
+        <section class="service-section">
+            <div class="section-header">
+                <h3>Daftar Layanan & Harga</h3>
+                <p>Pilih kecepatan layanan untuk melihat tarif</p>
+            </div>
+
+            <!-- KOTAK 1: LAUNDRY KILOAN -->
+            <div class="price-box">
+                <div class="speed-header">
+                    <div class="speed-title-group">
+                        <span class="category-tag">KILOAN</span>
+                        <span class="speed-label">KECEPATAN</span>
+                    </div>
+                    <div class="speed-pills">
+                        <button type="button" class="pill-btn active" data-group="kiloan" data-target="kiloan-reguler">
+                            <span class="pill-main">Reguler</span>
+                            <span class="pill-sub">3 Hari</span>
+                        </button>
+                        <button type="button" class="pill-btn" data-group="kiloan" data-target="kiloan-kilat">
+                            <span class="pill-main">Kilat</span>
+                            <span class="pill-sub">1 Hari</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Isi Kiloan Reguler -->
+                <div id="kiloan-reguler" class="price-list active" data-group-list="kiloan">
+                    <?php if (!empty($kiloanReguler)) : ?>
+                        <?php foreach ($kiloanReguler as $item) : ?>
+                            <div class="price-row">
+                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-cost">
+                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <p class="empty-state">Belum ada data layanan kiloan reguler.</p>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Isi Kiloan Kilat -->
+                <div id="kiloan-kilat" class="price-list" data-group-list="kiloan">
+                    <?php if (!empty($kiloanKilat)) : ?>
+                        <?php foreach ($kiloanKilat as $item) : ?>
+                            <div class="price-row">
+                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-cost">
+                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <p class="empty-state">Paket kiloan kilat belum tersedia.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- KOTAK 2: CUCI SATUAN -->
+            <div class="price-box">
+                <div class="speed-header">
+                    <div class="speed-title-group">
+                        <span class="category-tag">SATUAN</span>
+                        <span class="speed-label">KECEPATAN</span>
+                    </div>
+                    <div class="speed-pills">
+                        <button type="button" class="pill-btn active" data-group="satuan" data-target="satuan-reguler">
+                            <span class="pill-main">Reguler</span>
+                            <span class="pill-sub">3 Hari</span>
+                        </button>
+                        <button type="button" class="pill-btn" data-group="satuan" data-target="satuan-kilat">
+                            <span class="pill-main">Kilat</span>
+                            <span class="pill-sub">1 Hari</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Isi Satuan Reguler -->
+                <div id="satuan-reguler" class="price-list active" data-group-list="satuan">
+                    <?php if (!empty($satuanReguler)) : ?>
+                        <?php foreach ($satuanReguler as $item) : ?>
+                            <div class="price-row">
+                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-cost">
+                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <p class="empty-state">Belum ada data layanan satuan reguler.</p>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Isi Satuan Kilat -->
+                <div id="satuan-kilat" class="price-list" data-group-list="satuan">
+                    <?php if (!empty($satuanKilat)) : ?>
+                        <?php foreach ($satuanKilat as $item) : ?>
+                            <div class="price-row">
+                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-cost">
+                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <p class="empty-state">Paket satuan kilat belum tersedia.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 5. BILAH NAVIGASI BAWAH (BOTTOM NAVIGATION BAR)                 -->
+        <!-- =============================================================== -->
+        <nav class="bottom-nav">
+            <a href="<?= base_url('user/home'); ?>" class="nav-item active">
+                <span class="nav-icon">🏠</span>
+                <span class="nav-label">Beranda</span>
+            </a>
+            <a href="<?= base_url('user/order'); ?>" class="nav-item">
+                <span class="nav-icon">➕</span>
+                <span class="nav-label">Pesan</span>
+            </a>
+            <a href="<?= base_url('user/riwayat'); ?>" class="nav-item">
+                <span class="nav-icon">🧾</span>
+                <span class="nav-label">Riwayat</span>
+            </a>
+            <a href="<?= base_url('user/profil'); ?>" class="nav-item">
+                <span class="nav-icon">👤</span>
+                <span class="nav-label">Profil</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 6. MODAL KONFIRMASI KELUAR MODERN (PENGGANTI POPUP BAWAAN BROWSER)  -->
+    <!-- =================================================================== -->
+    <div id="logoutModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-icon">👋</div>
+            <h3>Keluar dari Akun?</h3>
+            <p>Anda harus masuk kembali menggunakan email atau nomor WhatsApp untuk mengakses pesanan Anda.</p>
+            <div class="modal-actions">
+                <button type="button" id="btnCancelLogout" class="btn-modal-cancel">Batal</button>
+                <a href="<?= base_url('auth/logout'); ?>" class="btn-modal-confirm">Ya, Keluar</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="<?= base_url('js/home.js'); ?>"></script>
+</body>
+</html>
