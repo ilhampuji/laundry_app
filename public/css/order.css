@@ -1,0 +1,690 @@
+/* ============================================================================
+   GAYA TAMPILAN HALAMAN FORM ORDER PELANGGAN (order.css)
+   ============================================================================ */
+
+/* Reset margin, padding, dan box-sizing agar perhitungan lebar elemen konsisten */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Latar belakang luar halaman dan pemusatan tampilan di tengah layar */
+body {
+    background-color: #f4f3f8;
+    color: #1f2937;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+}
+
+/* Kontainer utama bergaya mobile (lebar maks 420px) dengan padding bawah untuk bottom nav */
+.app-container {
+    width: 100%;
+    max-width: 420px;
+    background-color: #f9fafb;
+    min-height: 100vh;
+    padding: 18px 18px 95px 18px;
+    position: relative;
+    box-shadow: 0 0 25px rgba(0, 0, 0, 0.04);
+}
+
+/* Header halaman order */
+.order-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+/* Tombol panah kembali ke beranda */
+.btn-back {
+    width: 36px;
+    height: 36px;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    color: #111827;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.header-title h1 {
+    font-size: 17px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.header-title p {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+/* Kotak notifikasi pesan error */
+.alert-error {
+    background-color: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 12px;
+    margin-bottom: 14px;
+}
+
+/* Kartu bagian form (layanan, jadwal, pembayaran) */
+.form-card {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+/* Baris judul kartu dan tombol aksi di sebelah kanan */
+.card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.card-head h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #111827;
+}
+
+/* ============================================================================
+   GAYA KHUSUS BAGIAN 1: WADAH PERKOTAK KERANJANG & PILIH JENIS LAYANAN
+   ============================================================================ */
+
+/* Wadah kotak dalam form agar tiap blok terpisah rapi */
+.sub-box {
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 12px;
+}
+
+/* Kotak Keranjang Cucian */
+.cart-box {
+    background-color: #faf8ff;
+    border: 1.5px solid #ddd6fe;
+}
+
+.cart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.cart-head-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cart-icon {
+    font-size: 15px;
+}
+
+.cart-heading {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+/* Badge status keranjang kosong vs terisi */
+.cart-badge-empty {
+    font-size: 10px;
+    font-weight: 800;
+    color: #6d28d9;
+    background-color: #ede9fe;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.cart-badge-filled {
+    font-size: 10px;
+    font-weight: 800;
+    color: #ffffff;
+    background-color: #6d28d9;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.cart-empty-text {
+    font-size: 11.5px;
+    color: #6b7280;
+    line-height: 1.45;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #ddd6fe;
+}
+
+/* Daftar item di dalam keranjang cucian */
+.cart-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #ddd6fe;
+}
+
+.cart-item-card {
+    background-color: #ffffff;
+    border: 1px solid #e9d5ff;
+    border-radius: 11px;
+    padding: 9px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.cart-item-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cart-item-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.cart-item-sub {
+    font-size: 11px;
+    color: #6d28d9;
+    font-weight: 600;
+}
+
+.cart-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cart-item-price {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #5b21b6;
+    white-space: nowrap;
+}
+
+.btn-delete-cart-item {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 1px solid #fecaca;
+    background-color: #fef2f2;
+    color: #dc2626;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Ringkasan total sementara di dalam kotak keranjang */
+.cart-temp-summary {
+    margin-top: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.temp-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: #4b5563;
+    gap: 8px;
+}
+
+.temp-row strong {
+    color: #111827;
+    white-space: nowrap;
+}
+
+.temp-total {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid #ede9fe;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #4c1d95;
+}
+
+.temp-total strong {
+    font-size: 13.5px;
+    color: #6d28d9;
+}
+
+/* Kotak Pilih Jenis Layanan dengan garis putus-putus ungu */
+.picker-box {
+    background-color: #ffffff;
+    border: 1.5px dashed #c4b5fd;
+    margin-bottom: 6px;
+}
+
+.picker-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1f2937;
+    margin-bottom: 10px;
+}
+
+.field-helper {
+    display: block;
+    font-size: 10.5px;
+    color: #6b7280;
+    line-height: 1.38;
+    margin-top: 4px;
+}
+
+.picker-warning {
+    background-color: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+/* Tombol "+ Masukkan ke keranjang" */
+.btn-add-cart {
+    width: 100%;
+    background-color: #6d28d9;
+    color: #ffffff;
+    border: none;
+    border-radius: 11px;
+    padding: 11px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(109, 40, 217, 0.2);
+    transition: transform 0.12s ease;
+}
+
+.btn-add-cart:active {
+    transform: scale(0.98);
+}
+
+/* ============================================================================
+   GAYA KHUSUS BAGIAN 2: PENCARIAN LOKASI / GOOGLE MAPS & UNGGAH FOTO
+   ============================================================================ */
+
+/* Kotak pencarian jalan/gedung & titik koordinat Google Maps */
+.location-picker-box {
+    background-color: #faf8ff;
+    border: 1.5px solid #ddd6fe;
+}
+
+.location-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.location-box-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #4c1d95;
+    margin-bottom: 0;
+}
+
+/* Tombol kecil ambil lokasi GPS perangkat */
+.btn-gps-mini {
+    background-color: #ede9fe;
+    color: #5b21b6;
+    border: 1px solid #c4b5fd;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-gps-mini:hover {
+    background-color: #ddd6fe;
+}
+
+/* Pembungkus input autocomplete dan dropdown daftar saran lokasi */
+.autocomplete-wrap {
+    position: relative;
+}
+
+.autocomplete-results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background-color: #ffffff;
+    border: 1.5px solid #c4b5fd;
+    border-radius: 12px;
+    box-shadow: 0 10px 22px rgba(76, 29, 149, 0.14);
+    max-height: 210px;
+    overflow-y: auto;
+    z-index: 40;
+}
+
+.autocomplete-item {
+    width: 100%;
+    text-align: left;
+    background: #ffffff;
+    border: none;
+    border-bottom: 1px solid #f3e8ff;
+    padding: 9px 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.autocomplete-item:last-child {
+    border-bottom: none;
+}
+
+.autocomplete-item:hover {
+    background-color: #f5f3ff;
+}
+
+.autocomplete-main {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.autocomplete-sub {
+    font-size: 10.5px;
+    color: #6b7280;
+    line-height: 1.3;
+}
+
+/* Kartu titik koordinat terpilih + tombol buka langsung di Google Maps */
+.maps-link-card {
+    margin-top: 10px;
+    background-color: #ffffff;
+    border: 1px solid #d8b4fe;
+    border-radius: 11px;
+    padding: 9px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.maps-link-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.maps-pin-badge {
+    font-size: 10px;
+    font-weight: 800;
+    color: #6d28d9;
+}
+
+.maps-coord-text {
+    font-size: 10.5px;
+    color: #4b5563;
+    word-break: break-word;
+}
+
+.btn-open-maps {
+    background-color: #6d28d9;
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 9px;
+    white-space: nowrap;
+}
+
+/* Kotak unggah foto patokan rumah & foto tas laundry */
+.photo-upload-box {
+    background-color: #faf8ff;
+    border: 1.5px dashed #c4b5fd;
+}
+
+.photo-box-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #4c1d95;
+    margin-bottom: 10px;
+}
+
+.file-input-custom {
+    padding: 7px 9px;
+    font-size: 11.5px;
+    background-color: #ffffff;
+}
+
+/* Wadah pratinjau foto yang baru dipilih */
+.photo-preview-box {
+    margin-top: 8px;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 11px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.photo-preview-box img {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #ddd6fe;
+}
+
+.btn-remove-photo {
+    background-color: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ============================================================================
+   GAYA FORM INPUT UMUM, BAGIAN 2, BAGIAN 3, SUMMARY BAR, & BOTTOM NAV
+   ============================================================================ */
+
+.form-group {
+    margin-bottom: 10px;
+}
+
+/* Menghilangkan margin bawah pada form-group paling akhir agar tidak kelebihan jarak */
+.form-group:last-child {
+    margin-bottom: 0;
+}
+
+.form-group label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #4b5563;
+    margin-bottom: 5px;
+}
+
+/* Gaya dasar seluruh input form */
+select,
+input[type="number"],
+input[type="date"],
+input[type="text"],
+textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    font-size: 13px;
+    background-color: #ffffff;
+    color: #111827;
+}
+
+/* Sorotan border ungu saat input/select sedang diklik (fokus) */
+select:focus,
+input:focus,
+textarea:focus {
+    outline: none;
+    border-color: #7c2ae8;
+}
+
+/* Teks catatan kecil di bawah daftar layanan */
+.info-note {
+    font-size: 11px;
+    color: #6b7280;
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+/* Layout 2 kolom sejajar untuk tanggal dan jam jemput */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* Daftar pilihan metode pembayaran */
+.payment-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pay-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+}
+
+.pay-option input[type="radio"] {
+    margin-top: 3px;
+    accent-color: #6d28d9; /* Warna radio button disesuaikan dengan tema ungu */
+}
+
+.pay-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pay-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.pay-desc {
+    font-size: 11px;
+    color: #6b7280;
+}
+
+/* Bar ringkasan total estimasi dan tombol submit order */
+.summary-bar {
+    background-color: #ffffff;
+    border: 1.5px solid #ddd6fe;
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.total-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.total-label {
+    font-size: 11px;
+    color: #6b7280;
+}
+
+.total-amount {
+    font-size: 17px;
+    font-weight: 800;
+    color: #6d28d9;
+}
+
+.btn-submit-order {
+    background-color: #6d28d9;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25);
+}
+
+/* Efek sedikit mengecil saat tombol ditekan */
+.btn-submit-order:active {
+    transform: scale(0.98);
+}
+
+/* Bilah navigasi bawah menempel di dasar layar */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 420px;
+    background-color: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 10px 0;
+    z-index: 100;
+}
+
+.nav-item {
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: #9ca3af;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Warna ungu menyala untuk menu navigasi yang sedang aktif (Pesan) */
+.nav-item.active {
+    color: #6d28d9;
+}
+
+.nav-icon {
+    font-size: 18px;
+}

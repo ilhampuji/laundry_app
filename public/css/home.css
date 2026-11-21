@@ -2,6 +2,7 @@
    GAYA TAMPILAN HALAMAN BERANDA PELANGGAN (home.css)
    ============================================================================ */
 
+/* Reset margin, padding, dan box-sizing agar perhitungan lebar elemen konsisten */
 * {
     box-sizing: border-box;
     margin: 0;
@@ -9,6 +10,7 @@
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
+/* Latar belakang luar halaman dan pemusatan tampilan di tengah layar */
 body {
     background-color: #f4f3f8;
     color: #1f2937;
@@ -17,6 +19,7 @@ body {
     min-height: 100vh;
 }
 
+/* Kontainer utama aplikasi dengan lebar maksimal mobile */
 .app-container {
     width: 100%;
     max-width: 420px;
@@ -212,6 +215,7 @@ body {
     color: #6b7280;
 }
 
+/* Kotak utama per kategori layanan (Kiloan & Satuan) */
 .price-box {
     background-color: #ffffff;
     border: 2px solid #241142;
@@ -221,6 +225,7 @@ body {
     box-shadow: 3px 5px 0px #241142;
 }
 
+/* Baris judul kategori dan tombol pil kecepatan */
 .speed-header {
     display: flex;
     justify-content: space-between;
@@ -255,12 +260,13 @@ body {
     gap: 7px;
 }
 
+/* Tombol pil kecepatan (Reguler / Kilat) */
 .pill-btn {
     border: 1.5px solid #241142;
     background-color: #f5f3ff;
     color: #5b21b6;
     border-radius: 999px;
-    padding: 4px 13px;
+    padding: 5px 11px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -269,6 +275,7 @@ body {
     transition: all 0.15s ease;
 }
 
+/* Tampilan tombol pil kecepatan saat aktif dipilih */
 .pill-btn.active {
     background-color: #7c2ae8;
     color: #ffffff;
@@ -281,9 +288,11 @@ body {
 
 .pill-sub {
     font-size: 9px;
-    opacity: 0.9;
+    opacity: 0.92;
+    margin-top: 1px;
 }
 
+/* Daftar harga disembunyikan secara default sampai class .active dipasang */
 .price-list {
     display: none;
     flex-direction: column;
@@ -293,17 +302,26 @@ body {
     display: flex;
 }
 
+/* Setiap baris item layanan dan nominal harganya */
 .price-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 8px 0;
     border-bottom: 1px dashed #e5e7eb;
+    gap: 8px;
 }
 
 .price-row:last-child {
     border-bottom: none;
     padding-bottom: 2px;
+}
+
+/* Pembungkus nama layanan dan label tambahan Kilat */
+.service-name-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .service-name {
@@ -312,10 +330,23 @@ body {
     color: #1f2937;
 }
 
+/* Penanda kecil pada tab Kilat bahwa harga sudah termasuk tambahan Rp 2.500 */
+.speed-badge-kilat {
+    display: inline-block;
+    width: fit-content;
+    font-size: 10px;
+    font-weight: 700;
+    color: #6d28d9;
+    background-color: #f5f3ff;
+    padding: 1px 7px;
+    border-radius: 999px;
+}
+
 .service-cost {
     display: flex;
     align-items: baseline;
     gap: 2px;
+    white-space: nowrap;
 }
 
 .cost-value {

@@ -1,19 +1,96 @@
-<!-- variabel di bawah ini di panggil dari app/controllers/User.php  -->
+<!-- Variabel di bawah ini dipanggil dari app/Controllers/User.php -->
 <?php
 /**
+ * Dokumentasi variabel yang dikirim dari Controller User ke view home.php:
+ *
  * @var string     $nama_user      Nama pengguna diambil dari Controller/User.php
  * @var array      $layanan_kiloan Daftar layanan kiloan diambil dari Controller/User.php
  * @var array      $layanan_satuan Daftar layanan satuan diambil dari Controller/User.php
  * @var array|null $pesanan_aktif  Data pesanan aktif diambil dari Controller/User.php
  */
 
+// Besaran biaya tambahan layanan Kilat (Rp 2.500), sedangkan Reguler tidak ada tambahan (Rp 0)
+$biayaTambahanKilat = 2500;
+
+// Menyusun daftar harga dasar per nama layanan (mengambil nilai reguler/dasar agar kilat selalu +Rp 2.500)
+$acuanHargaKiloan = [];
+foreach ($layanan_kiloan as $item) {
+    $kunci = strtolower(trim((string) ($item['nama_layanan'] ?? '')));
+    $harga = (int) ($item['harga'] ?? 0);
+
+    // Simpan harga jika belum tercatat atau jika kecepatan baris ini adalah 'reguler'
+    if (!isset($acuanHargaKiloan[$kunci]) || strtolower((string) ($item['kecepatan'] ?? '')) === 'reguler') {
+        $acuanHargaKiloan[$kunci] = $harga;
+    }
+}
+
+$acuanHargaSatuan = [];
+foreach ($layanan_satuan as $item) {
+    $kunci = strtolower(trim((string) ($item['nama_layanan'] ?? '')));
+    $harga = (int) ($item['harga'] ?? 0);
+
+    // Simpan harga jika belum tercatat atau jika kecepatan baris ini adalah 'reguler'
+    if (!isset($acuanHargaSatuan[$kunci]) || strtolower((string) ($item['kecepatan'] ?? '')) === 'reguler') {
+        $acuanHargaSatuan[$kunci] = $harga;
+    }
+}
+
+// Helper untuk menghitung harga tampil:
+// - 'reguler': harga normal tanpa tambahan (+ Rp 0)
+// - 'kilat': harga dasar + Rp 2.500
+$hitungHargaTampil = static function (array $item, string $modeKecepatan, array $daftarAcuanHarga, int $tambahanKilat): int {
+    $kunciNama  = strtolower(trim((string) ($item['nama_layanan'] ?? '')));
+    $hargaItem  = (int) ($item['harga'] ?? 0);
+    $hargaDasar = $daftarAcuanHarga[$kunciNama] ?? $hargaItem;
+
+    // Jika mode kilat, selalu ambil harga dasar layanan lalu tambah Rp 2.500
+    if (strtolower($modeKecepatan) === 'kilat') {
+        return $hargaDasar + $tambahanKilat;
+    }
+
+    // Jika mode reguler, kembalikan harga dasar/normal
+    return $hargaDasar;
+};
+
 // Kelompokkan layanan Kiloan berdasarkan kecepatan (Reguler vs Kilat)
-$kiloanReguler = array_filter($layanan_kiloan, fn($item) => strtolower($item['kecepatan']) === 'reguler');
-$kiloanKilat   = array_filter($layanan_kiloan, fn($item) => strtolower($item['kecepatan']) === 'kilat');
+$kiloanReguler = array_filter($layanan_kiloan, fn($item) => strtolower((string) ($item['kecepatan'] ?? '')) === 'reguler');
+$kiloanKilat   = array_filter($layanan_kiloan, fn($item) => strtolower((string) ($item['kecepatan'] ?? '')) === 'kilat');
+
+// Jika di database belum ada baris khusus berlabel 'kilat', pakai daftar layanan kiloan yang ada
+if (empty($kiloanKilat) && !empty($layanan_kiloan)) {
+    $kiloanKilat = $layanan_kiloan;
+}
+
+// Pastikan "Setrika Kiloan" selalu muncul di daftar Kilat Kiloan meskipun belum ada di array $layanan_kiloan
+$adaSetrikaKilat = false;
+foreach ($kiloanKilat as $itemKilat) {
+    if (stripos((string) ($itemKilat['nama_layanan'] ?? ''), 'setrika') !== false) {
+        $adaSetrikaKilat = true;
+        break;
+    }
+}
+
+if (!$adaSetrikaKilat) {
+    // Jika harga dasar "Setrika Kiloan" sudah tercatat di acuan kiloan, pakai itu; jika belum, pakai harga item kiloan pertama atau 0
+    $hargaDasarSetrika = $acuanHargaKiloan['setrika kiloan']
+        ?? ($acuanHargaKiloan['setrika'] ?? (!empty($acuanHargaKiloan) ? min($acuanHargaKiloan) : 0));
+
+    $kiloanKilat[] = [
+        'nama_layanan' => 'Setrika Kiloan',
+        'harga'        => $hargaDasarSetrika,
+        'satuan'       => 'kg',
+        'kecepatan'    => 'kilat',
+    ];
+}
 
 // Kelompokkan layanan Satuan berdasarkan kecepatan (Reguler vs Kilat)
-$satuanReguler = array_filter($layanan_satuan, fn($item) => strtolower($item['kecepatan']) === 'reguler');
-$satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['kecepatan']) === 'kilat');
+$satuanReguler = array_filter($layanan_satuan, fn($item) => strtolower((string) ($item['kecepatan'] ?? '')) === 'reguler');
+$satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower((string) ($item['kecepatan'] ?? '')) === 'kilat');
+
+// Jika di database belum ada baris khusus berlabel 'kilat', pakai daftar layanan satuan yang ada
+if (empty($satuanKilat) && !empty($layanan_satuan)) {
+    $satuanKilat = $layanan_satuan;
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -93,7 +170,6 @@ $satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['ke
         <section class="service-section">
             <div class="section-header">
                 <h3>Daftar Layanan & Harga</h3>
-                <p>Pilih kecepatan layanan untuk melihat tarif</p>
             </div>
 
             <!-- KOTAK 1: LAUNDRY KILOAN -->
@@ -104,25 +180,28 @@ $satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['ke
                         <span class="speed-label">KECEPATAN</span>
                     </div>
                     <div class="speed-pills">
-                        <button type="button" class="pill-btn active" data-group="kiloan" data-target="kiloan-reguler">
+                        <!-- Tombol pil Reguler: harga normal (+ Rp 0) -->
+                        <button type="button" class="pill-btn active" data-group="kiloan" data-target="kiloan-reguler" aria-pressed="true">
                             <span class="pill-main">Reguler</span>
-                            <span class="pill-sub">3 Hari</span>
+                            <span class="pill-sub">3 Hari • +Rp0</span>
                         </button>
-                        <button type="button" class="pill-btn" data-group="kiloan" data-target="kiloan-kilat">
+                        <!-- Tombol pil Kilat: harga dasar + Rp 2.500 -->
+                        <button type="button" class="pill-btn" data-group="kiloan" data-target="kiloan-kilat" aria-pressed="false">
                             <span class="pill-main">Kilat</span>
-                            <span class="pill-sub">1 Hari</span>
+                            <span class="pill-sub">1 Hari • +Rp2.500</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Isi Kiloan Reguler -->
+                <!-- Isi Kiloan Reguler (harga normal tanpa tambahan, tetap memakai satuan /kg) -->
                 <div id="kiloan-reguler" class="price-list active" data-group-list="kiloan">
                     <?php if (!empty($kiloanReguler)) : ?>
                         <?php foreach ($kiloanReguler as $item) : ?>
+                            <?php $hargaReguler = $hitungHargaTampil($item, 'reguler', $acuanHargaKiloan, $biayaTambahanKilat); ?>
                             <div class="price-row">
                                 <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
                                 <div class="service-cost">
-                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-value">Rp<?= number_format($hargaReguler, 0, ',', '.'); ?></span>
                                     <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
                                 </div>
                             </div>
@@ -132,14 +211,18 @@ $satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['ke
                     <?php endif; ?>
                 </div>
 
-                <!-- Isi Kiloan Kilat -->
+                <!-- Isi Kiloan Kilat (harga dasar + Rp 2.500, tetap memakai satuan /kg) -->
                 <div id="kiloan-kilat" class="price-list" data-group-list="kiloan">
                     <?php if (!empty($kiloanKilat)) : ?>
                         <?php foreach ($kiloanKilat as $item) : ?>
+                            <?php $hargaKilat = $hitungHargaTampil($item, 'kilat', $acuanHargaKiloan, $biayaTambahanKilat); ?>
                             <div class="price-row">
-                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-name-wrap">
+                                    <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                    <span class="speed-badge-kilat">+Rp2.500 Kilat</span>
+                                </div>
                                 <div class="service-cost">
-                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
+                                    <span class="cost-value">Rp<?= number_format($hargaKilat, 0, ',', '.'); ?></span>
                                     <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
                                 </div>
                             </div>
@@ -158,26 +241,28 @@ $satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['ke
                         <span class="speed-label">KECEPATAN</span>
                     </div>
                     <div class="speed-pills">
-                        <button type="button" class="pill-btn active" data-group="satuan" data-target="satuan-reguler">
+                        <!-- Tombol pil Satuan Reguler: harga normal (+ Rp 0) -->
+                        <button type="button" class="pill-btn active" data-group="satuan" data-target="satuan-reguler" aria-pressed="true">
                             <span class="pill-main">Reguler</span>
-                            <span class="pill-sub">3 Hari</span>
+                            <span class="pill-sub">3 Hari • +Rp0</span>
                         </button>
-                        <button type="button" class="pill-btn" data-group="satuan" data-target="satuan-kilat">
+                        <!-- Tombol pil Satuan Kilat: harga dasar + Rp 2.500 -->
+                        <button type="button" class="pill-btn" data-group="satuan" data-target="satuan-kilat" aria-pressed="false">
                             <span class="pill-main">Kilat</span>
-                            <span class="pill-sub">1 Hari</span>
+                            <span class="pill-sub">1 Hari • +Rp2.500</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Isi Satuan Reguler -->
+                <!-- Isi Satuan Reguler (harga normal tanpa tambahan; akhiran /kg dihilangkan karena item satuan) -->
                 <div id="satuan-reguler" class="price-list active" data-group-list="satuan">
                     <?php if (!empty($satuanReguler)) : ?>
                         <?php foreach ($satuanReguler as $item) : ?>
+                            <?php $hargaReguler = $hitungHargaTampil($item, 'reguler', $acuanHargaSatuan, $biayaTambahanKilat); ?>
                             <div class="price-row">
                                 <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
                                 <div class="service-cost">
-                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
-                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                    <span class="cost-value">Rp<?= number_format($hargaReguler, 0, ',', '.'); ?></span>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -186,15 +271,18 @@ $satuanKilat   = array_filter($layanan_satuan, fn($item) => strtolower($item['ke
                     <?php endif; ?>
                 </div>
 
-                <!-- Isi Satuan Kilat -->
+                <!-- Isi Satuan Kilat (harga dasar + Rp 2.500; akhiran /kg dihilangkan karena item satuan) -->
                 <div id="satuan-kilat" class="price-list" data-group-list="satuan">
                     <?php if (!empty($satuanKilat)) : ?>
                         <?php foreach ($satuanKilat as $item) : ?>
+                            <?php $hargaKilat = $hitungHargaTampil($item, 'kilat', $acuanHargaSatuan, $biayaTambahanKilat); ?>
                             <div class="price-row">
-                                <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                <div class="service-name-wrap">
+                                    <span class="service-name"><?= esc($item['nama_layanan']); ?></span>
+                                    <span class="speed-badge-kilat">+Rp2.500 Kilat</span>
+                                </div>
                                 <div class="service-cost">
-                                    <span class="cost-value">Rp<?= number_format((int) $item['harga'], 0, ',', '.'); ?></span>
-                                    <span class="cost-unit">/<?= esc($item['satuan']); ?></span>
+                                    <span class="cost-value">Rp<?= number_format($hargaKilat, 0, ',', '.'); ?></span>
                                 </div>
                             </div>
                         <?php endforeach; ?>
