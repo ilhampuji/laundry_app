@@ -1,7 +1,8 @@
 <?php
+
 namespace App\Controllers;
 
-// mengimpor model model yang dibutuhkan oleh controler user
+// Mengimpor model-model yang dibutuhkan oleh Controller User
 use App\Models\LayananModel;
 use App\Models\PesananModel;
 use App\Models\DetailPesananModel;
@@ -9,193 +10,617 @@ use App\Models\UserModel;
 
 class User extends BaseController
 {
+    // Nomor WhatsApp Admin/Kasir Laundry Nasywa (format internasional tanpa tanda +)
+    private string $nomorWaAdmin = '6281234567890';
+
     // =========================================================================
     // 1. MENAMPILKAN HALAMAN BERANDA PELANGGAN (/user/home)
     // =========================================================================
     public function home()
     {
-        // 1. keamanan akses (session guard)
-        // cek apakah pengguna sudah login jika belum paksa kembali ke halaman masuk
-        if (!session()->get('isLoggedIn')){
+        if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu untuk mengakses beranda.');
         }
 
-        // ambil id dan nama pengguna yang tersimpan di session saat login tadi
-        $userId = session()->get('user_id');
-
-        // 2.mengambil daftar layanan dari supabase
+        $userId       = (int) session()->get('user_id');
         $layananModel = new LayananModel();
 
-        // ambil khusus layanan kategori 'kiloan' dan urutkan berdasarkan ID
+        // Ambil layanan kiloan dan satuan dari Supabase
         $layananKiloan = $layananModel->where('kategori', 'kiloan')
-                                     ->orderBy('id', 'ASC')
-                                     ->findAll();
+                                      ->orderBy('id', 'ASC')
+                                      ->findAll();
 
-        // ambil khusus layanan kategori 'satuan' dan urutkan berdasarkan ID
         $layananSatuan = $layananModel->where('kategori', 'satuan')
                                       ->orderBy('id', 'ASC')
                                       ->findAll();
 
-        // 3. ambil pesanan aktif (jika ada)
+        // Ambil 1 pesanan aktif terbaru milik pelanggan (status selain 'Selesai')
         $pesananModel = new PesananModel();
         $pesananAktif = $pesananModel->getPesananAktif($userId);
 
-        // 4. bungkus semua data atif untuk dikirimkan ke file tampilan (view)
         $data = [
             'nama_user'      => (string) session()->get('nama'),
             'layanan_kiloan' => $layananKiloan,
             'layanan_satuan' => $layananSatuan,
-            'pesanan_aktif'  => $pesananAktif
+            'pesanan_aktif'  => $pesananAktif,
         ];
 
         return view('user/home', $data);
     }
 
-    // =========================================================
-    // 2. MENAPILKAN HALAMAN FORM ORDER PELANGGAN (/user/order)
-    // =========================================================
+    // =========================================================================
+    // 2. MENAMPILKAN HALAMAN FORM ORDER PELANGGAN (/user/order)
+    // =========================================================================
     public function order()
     {
-        //keamanan akses (sesion guard): sama dengan halaman home()
         if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu untuk membuat pesanan.');
         }
 
-        // Mengambil ID pengguna yang sedang login dari session
-        $userId = session()->get('user_id');
-
-        // Membuat objek model untuk mengambil data layanan & profil pelanggan
+        $userId       = (int) session()->get('user_id');
         $layananModel = new LayananModel();
         $userModel    = new UserModel();
 
-        // Mencari data lengkap pelanggan berdasarkan ID di tabel users
-        $user = $userModel->find($userId);
+        // Ambil alamat & nomor WA tersimpan (tanpa kolom password)
+        $user = $userModel->select('id, nama, no_whatsapp, alamat_default')
+                          ->find($userId);
 
-        // Mengambil seluruh layanan dari Supabase, diurutkan per kategori lalu per ID
         $daftarLayanan = $layananModel->orderBy('kategori', 'ASC')
                                       ->orderBy('id', 'ASC')
                                       ->findAll();
-        // Menyusun data yang akan dikirim ke view app/Views/user/order.php
+
         $data = [
             'nama_user'      => (string) session()->get('nama'),
-            'alamat_default' => $user['alamat'] ?? '', // Pakai alamat tersimpan jika ada; jika kosong isi ''
-            'no_hp_default'  => $user['no_hp'] ?? '',  // Pakai no HP tersimpan jika ada; jika kosong isi ''
+            'alamat_default' => $user['alamat_default'] ?? '',
+            'no_hp_default'  => $user['no_whatsapp'] ?? '',
             'daftar_layanan' => $daftarLayanan,
+            'ongkos_kirim'   => 2000,
         ];
 
-        // Menampilkan halaman form order dengan membawa array $data
         return view('user/order', $data);
     }
 
-    // ========================================================================
+    // =========================================================================
     // 3. MEMPROSES & MENYIMPAN PESANAN BARU KE SUPABASE (/user/simpan-order)
-    // ========================================================================
-    public function simpanOrdeer()
+    // =========================================================================
+    public function simpanOrder()
     {
-        // Keamanan akses (session guard): cegah akses langsung tanpa login
         if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
         }
 
-        // Mengambil ID pelanggan dari session aktif
-        $userId = session()->get('user_id');
+        // Ambil ID pelanggan langsung dari session aktif
+        $userId = (int) session()->get('user_id');
 
-        // Mengambil seluruh input dari form POST
-        // trim() digunakan untuk menghapus spasi berlebih di awal/akhir teks
-        $alamatPickup    = trim((string) $this->request->getPost('alamat_pickup'));
-        $tanggalPickup   = (string) $this->request->getPost('tanggal_pickup');
-        $jamPickup       = (string) $this->request->getPost('jam_pickup');
-        $metodeBayar     = (string) $this->request->getPost('metode_pembayaran');
-        $catatan         = trim((string) $this->request->getPost('catatan_pelanggan'));
+        // Ambil & bersihkan input teks dari form POST
+        $alamatPickup      = trim((string) $this->request->getPost('alamat_pickup'));
+        $titikLokasi       = trim((string) $this->request->getPost('titik_lokasi'));
+        $latRaw            = trim((string) $this->request->getPost('latitude'));
+        $lonRaw            = trim((string) $this->request->getPost('longitude'));
+        $linkGoogleMapsRaw = trim((string) $this->request->getPost('link_google_maps'));
+        $tanggalPickup     = trim((string) $this->request->getPost('tanggal_pickup'));
+        $jamPickup         = trim((string) $this->request->getPost('jam_pickup'));
+        $metodeBayar       = trim((string) $this->request->getPost('metode_pembayaran'));
+        $catatanRaw        = trim((string) $this->request->getPost('catatan_pelanggan'));
 
-        // Mengambil input berupa array (karena pelanggan bisa menambah lebih dari 1 baris layanan)
-        $layananIds      = $this->request->getPost('layanan_id') ?? [];
-        $qtyEstimasiList = $this->request->getPost('qty_estimasi') ?? [];
+        $layananIds        = $this->request->getPost('layanan_id');
+        $kecepatanList     = $this->request->getPost('kecepatan');
+        $jumlahKantongList = $this->request->getPost('jumlah_kantong');
 
-        // Validasi wajib isi: pastikan alamat, jadwal, dan pilihan layanan tidak kosong
-        if (empty($alamatPickup) || empty($tanggalPickup) || empty($jamPickup) || empty($layananIds)) {
-            // withInput() mengembalikan ketikan lama pengguna agar tidak perlu mengetik ulang
-            return redirect()->back()->withInput()->with('error', 'Lengkapi alamat penjemputan, jadwal, dan minimal satu layanan.');
+        // Validasi alamat lengkap minimal 5 karakter
+        if ($alamatPickup === '' || mb_strlen($alamatPickup) < 5) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Alamat lengkap rumah & patokan wajib diisi minimal 5 karakter.');
         }
 
-        // Menyiapkan instance model untuk operasi baca harga & simpan transaksi
-        $layananModel       = new LayananModel();
-        $pesananModel       = new PesananModel();
-        $detailPesananModel = new DetailPesananModel();
+        // Validasi format tanggal (YYYY-MM-DD) & tidak boleh tanggal lampau
+        $objTanggal   = \DateTime::createFromFormat('Y-m-d', $tanggalPickup);
+        $tanggalValid = $objTanggal && $objTanggal->format('Y-m-d') === $tanggalPickup;
+        if (!$tanggalValid || $tanggalPickup < date('Y-m-d')) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Tanggal penjemputan tidak valid atau sudah terlewat.');
+        }
 
-        // Variabel penampung total biaya estimasi & daftar rincian item yang valid
-        $totalEstimasi = 0;
-        $itemsToInsert = [];
+        // Whitelist sesi jam jemput
+        $jamDiizinkan = ['08:00 - 11:00', '13:00 - 16:00', '16:30 - 19:30'];
+        if (!in_array($jamPickup, $jamDiizinkan, true)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Pilihan sesi jam penjemputan tidak valid.');
+        }
 
-        // Melakukan perulangan untuk memeriksa setiap baris layanan yang dipilih pelanggan
-        foreach ($layananIds as $index => $layananId) {
-            // Mengambil qty pada indeks yang sama dengan layanan_id (float agar mendukung 1.5 kg, 2.5 kg, dst.)
-            $qty = (float) ($qtyEstimasiList[$index] ?? 0);
+        // Whitelist metode pembayaran
+        $metodeDiizinkan = ['Tunai (COD)', 'QRIS'];
+        if (!in_array($metodeBayar, $metodeDiizinkan, true)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Metode pembayaran tidak valid.');
+        }
 
-            // Lewati baris ini jika jumlah/berat bernilai 0 atau negatif
-            if ($qty <= 0) {
+        if (!is_array($layananIds) || count($layananIds) === 0) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Masukkan minimal 1 layanan ke keranjang cucian sebelum memesan.');
+        }
+
+        // Validasi koordinat GPS atau tautan Share resmi Google Maps
+        $linkGoogleMaps = null;
+        if ($latRaw !== '' && $lonRaw !== '' && is_numeric($latRaw) && is_numeric($lonRaw)) {
+            $lat = (float) $latRaw;
+            $lon = (float) $lonRaw;
+
+            if ($lat >= -90 && $lat <= 90 && $lon >= -180 && $lon <= 180) {
+                $linkGoogleMaps = 'https://www.google.com/maps?q=' . rawurlencode($lat . ',' . $lon);
+            }
+        } elseif (
+            $linkGoogleMapsRaw !== '' &&
+            preg_match('#^https://(maps\.app\.goo\.gl|goo\.gl/maps|www\.google\.com/maps|maps\.google\.com)/#i', $linkGoogleMapsRaw)
+        ) {
+            $linkGoogleMaps = $linkGoogleMapsRaw;
+        }
+
+        // Hitung ulang ongkir & biaya kecepatan di server agar aman dari manipulasi browser
+        $ongkirServer         = 2000;
+        $tarifKilatServer     = 2500;
+        $totalBiayaKecepatan  = 0;
+        $itemsToInsert        = [];
+        $ringkasanItemCatatan = [];
+
+        $layananModel = new LayananModel();
+
+        foreach ($layananIds as $index => $rawLayananId) {
+            $idStr = trim((string) $rawLayananId);
+            if ($idStr === '' || !ctype_digit($idStr) || (int) $idStr <= 0) {
                 continue;
             }
 
-            // Ambil harga asli langsung dari database Supabase (keamanan agar harga tidak bisa dimanipulasi lewat Inspect Element)
+            $layananId     = (int) $idStr;
+            $kecepatan     = trim((string) ($kecepatanList[$index] ?? 'Reguler'));
+            $jumlahKantong = (int) ($jumlahKantongList[$index] ?? 0);
+
+            if (!in_array($kecepatan, ['Reguler', 'Kilat'], true)) {
+                $kecepatan = 'Reguler';
+            }
+            if ($jumlahKantong < 1 || $jumlahKantong > 50) {
+                continue;
+            }
+
             $layanan = $layananModel->find($layananId);
+            if (!$layanan) {
+                continue;
+            }
 
-            if ($layanan) {
-                $hargaSatuan    = (int) $layanan['harga'];
-                $subtotal       = (int) round($hargaSatuan * $qty); // Membulatkan hasil perkalian ke angka bulat
-                $totalEstimasi += $subtotal; // Menambahkan subtotal item ini ke total keseluruhan
+            $biayaKecepatanItem   = ($kecepatan === 'Kilat') ? $tarifKilatServer : 0;
+            $totalBiayaKecepatan += $biayaKecepatanItem;
 
-                // Menyimpan sementara rincian item yang valid ke array $itemsToInsert
-                $itemsToInsert[] = [
-                    'layanan_id'   => $layanan['id'],
-                    'qty_estimasi' => $qty,
-                    'qty_aktual'   => null, // Belum ditimbang ulang oleh petugas saat order baru dibuat
-                    'harga_satuan' => $hargaSatuan,
-                    'subtotal'     => $subtotal,
-                ];
+            $itemsToInsert[] = [
+                'layanan_id'     => $layananId,
+                'jumlah_kantong' => $jumlahKantong,
+                'berat_aktual'   => null,
+                'subtotal'       => $biayaKecepatanItem,
+            ];
+
+            $ringkasanItemCatatan[] = $layanan['nama_layanan'] . ' (' . $kecepatan . ', ' . $jumlahKantong . ' kantong)';
+        }
+
+        if (empty($itemsToInsert)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Layanan pada keranjang tidak valid atau belum tersedia di database.');
+        }
+
+        $totalHargaSementara = $ongkirServer + $totalBiayaKecepatan;
+
+        // Proses unggahan foto pendukung secara aman
+        $filePatokan = $this->request->getFile('foto_patokan_rumah');
+        $fileTas     = $this->request->getFile('foto_tas_laundry');
+
+        $hasilUploadPatokan = $this->simpanFotoAman($filePatokan, 'patokan');
+        if ($hasilUploadPatokan['error'] !== null) {
+            return redirect()->back()->withInput()->with('error', $hasilUploadPatokan['error']);
+        }
+
+        $hasilUploadTas = $this->simpanFotoAman($fileTas, 'tas');
+        if ($hasilUploadTas['error'] !== null) {
+            $this->hapusFileJikaAda($hasilUploadPatokan['path']);
+            return redirect()->back()->withInput()->with('error', $hasilUploadTas['error']);
+        }
+
+        // Susun catatan lengkap
+        $bagianCatatan = [];
+        if ($catatanRaw !== '') {
+            $bagianCatatan[] = $catatanRaw;
+        }
+        $bagianCatatan[] = 'Rincian: ' . implode('; ', $ringkasanItemCatatan);
+        if ($hasilUploadTas['path'] !== null) {
+            $bagianCatatan[] = 'Foto tas laundry: ' . $hasilUploadTas['path'];
+        }
+        $catatanGabungan = implode(' | ', $bagianCatatan);
+
+        $kodeInvoice = 'INV-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+
+        $pesananData = [
+            'user_id'        => $userId,
+            'kode_invoice'   => $kodeInvoice,
+            'catatan_khusus' => $catatanGabungan,
+            'alamat_pickup'  => $alamatPickup,
+            'titik_maps'     => $linkGoogleMaps,
+            'patokan_rumah'  => ($titikLokasi !== '') ? $titikLokasi : null,
+            'foto_patokan'   => $hasilUploadPatokan['path'],
+            'tanggal_pickup' => $tanggalPickup,
+            'jam_pickup'     => $jamPickup,
+            'metode_bayar'   => $metodeBayar,
+            'ongkir'         => $ongkirServer,
+            'biaya_layanan'  => $totalBiayaKecepatan,
+            'total_harga'    => $totalHargaSementara,
+            'status_pesanan' => 'Menunggu Penjemputan',
+        ];
+
+        // Simpan dalam satu transaksi database atomik
+        $db                 = \Config\Database::connect();
+        $pesananModel       = new PesananModel();
+        $detailPesananModel = new DetailPesananModel();
+
+        $db->transStart();
+        $pesananId = $pesananModel->insert($pesananData, true);
+
+        if ($pesananId) {
+            foreach ($itemsToInsert as $item) {
+                $item['pesanan_id'] = $pesananId;
+                $detailPesananModel->insert($item);
+            }
+        }
+        $db->transComplete();
+
+        if ($db->transStatus() === false || !$pesananId) {
+            $this->hapusFileJikaAda($hasilUploadPatokan['path']);
+            $this->hapusFileJikaAda($hasilUploadTas['path']);
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Gagal menyimpan pesanan ke database. Silakan coba lagi.');
+        }
+
+        // Setelah order tersimpan, arahkan langsung ke halaman detail pesanan tersebut
+        return redirect()->to('/user/detail/' . $pesananId)
+            ->with('success', 'Pesanan ' . $kodeInvoice . ' berhasil dibuat! Kurir akan segera menjemput.');
+    }
+
+    // =========================================================================
+    // 4. MENAMPILKAN DETAIL PESANAN & PEMBAYARAN QRIS (/user/detail/(:num))
+    // =========================================================================
+    public function detail(int $pesananId)
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu.');
+        }
+
+        $userId       = (int) session()->get('user_id');
+        $pesananModel = new PesananModel();
+
+        // Kunci query dengan user_id sesi agar pelanggan tidak bisa membuka invoice orang lain (IDOR)
+        $pesanan = $pesananModel->where('id', $pesananId)
+                                ->where('user_id', $userId)
+                                ->first();
+
+        if (!$pesanan) {
+            return redirect()->to('/user/riwayat')
+                ->with('error', 'Data pesanan tidak ditemukan atau bukan milik akun Anda.');
+        }
+
+        // Ambil rincian item cucian beserta nama & satuan layanan dari tabel `layanan`
+        $detailModel = new DetailPesananModel();
+        $detailItems = $detailModel->select('detail_pesanan.*, layanan.nama_layanan, layanan.kategori, layanan.satuan, layanan.harga')
+                                   ->join('layanan', 'layanan.id = detail_pesanan.layanan_id', 'left')
+                                   ->where('detail_pesanan.pesanan_id', $pesananId)
+                                   ->orderBy('detail_pesanan.id', 'ASC')
+                                   ->findAll();
+
+        // Cek apakah cucian sudah ditimbang oleh kurir/admin
+        $sudahDitimbang = ($pesanan['status_pesanan'] !== 'Menunggu Penjemputan');
+        foreach ($detailItems as $item) {
+            if ($item['berat_aktual'] !== null && (float) $item['berat_aktual'] > 0) {
+                $sudahDitimbang = true;
+                break;
             }
         }
 
-        // Validasi tambahan: jika setelah dicek tidak ada item yang valid, batalkan penyimpanan
-        if (empty($itemsToInsert)) {
-            return redirect()->back()->withInput()->with('error', 'Jumlah/berat perkiraan minimal 1 untuk layanan yang dipilih.');
-        }
+        // Susun tautan WhatsApp gratis (wa.me) untuk konfirmasi ke Admin setelah transfer QRIS
+        $totalTagihanTeks = 'Rp ' . number_format((int) $pesanan['total_harga'], 0, ',', '.');
+        $pesanWaKonfirmasi = "Halo Admin Laundry Nasywa, saya *" . session()->get('nama') . "* ingin konfirmasi pembayaran QRIS untuk:\n"
+            . "• Invoice: *" . $pesanan['kode_invoice'] . "*\n"
+            . "• Total Tagihan: *" . $totalTagihanTeks . "*\n"
+            . "Bukti transfer sudah saya unggah di aplikasi. Terima kasih!";
 
-        // Membuat kode invoice unik secara otomatis, contoh: INV-20261121-A4F9
-        // random_bytes(2) menghasilkan 2 byte acak -> bin2hex mengubahnya jadi 4 karakter heksadesimal
-        $kodeInvoice = 'INV-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        $linkWaAdmin = 'https://wa.me/' . $this->nomorWaAdmin . '?text=' . rawurlencode($pesanWaKonfirmasi);
 
-        // Menyusun data utama pesanan untuk disimpan ke tabel `pesanan` di Supabase
-        $pesananData = [
-            'kode_invoice'      => $kodeInvoice,
-            'pelanggan_id'      => $userId,
-            'alamat_pickup'     => $alamatPickup,
-            'tanggal_pickup'    => $tanggalPickup,
-            'jam_pickup'        => $jamPickup,
-            'catatan_pelanggan' => $catatan,
-            'total_estimasi'    => $totalEstimasi,
-            'total_final'       => null, // Akan diisi setelah cucian ditimbang ulang secara aktual
-            'metode_pembayaran' => $metodeBayar,
-            'status_pembayaran' => 'Belum Bayar', // Status pembayaran awal saat order dibuat
-            'status_pesanan'    => 'Menunggu Penjemputan', // Status awal alur cucian
+        $data = [
+            'nama_user'       => (string) session()->get('nama'),
+            'pesanan'         => $pesanan,
+            'detail_items'    => $detailItems,
+            'sudah_ditimbang' => $sudahDitimbang,
+            'link_wa_admin'   => $linkWaAdmin,
         ];
 
-        // Menyimpan data ke tabel `pesanan`; parameter kedua `true` memerintahkan CI4 mengembalikan ID baris baru
-        $pesananId = $pesananModel->insert($pesananData, true);
+        return view('user/detail', $data);
+    }
 
-        // Jika proses penyimpanan ke tabel `pesanan` gagal, kembalikan ke form dengan pesan error
-        if (!$pesananId) {
-            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan pesanan ke database. Silakan coba lagi.');
+    // =========================================================================
+    // 5. MEMPROSES UNGGAH BUKTI BAYAR QRIS (/user/upload-bukti/(:num))
+    // =========================================================================
+    public function uploadBukti(int $pesananId)
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
         }
 
-        // Menyimpan setiap baris layanan ke tabel `detail_pesanan` menggunakan $pesananId yang baru didapat
-        foreach ($itemsToInsert as $item) {
-            $item['pesanan_id'] = $pesananId;
-            $detailPesananModel->insert($item);
+        $userId       = (int) session()->get('user_id');
+        $pesananModel = new PesananModel();
+
+        // Pastikan pesanan benar-benar milik user yang sedang login
+        $pesanan = $pesananModel->where('id', $pesananId)
+                                ->where('user_id', $userId)
+                                ->first();
+
+        if (!$pesanan) {
+            return redirect()->to('/user/riwayat')
+                ->with('error', 'Pesanan tidak ditemukan atau akses ditolak.');
         }
 
-        // Jika seluruh proses berhasil, arahkan kembali ke Beranda dan tampilkan pesan sukses
-        return redirect()->to('/user/home')->with('success', 'Pesanan ' . $kodeInvoice . ' berhasil dibuat! Kurir akan segera menjemput.');
+        // Pastikan metode pembayaran pesanan ini memang QRIS
+        if (($pesanan['metode_bayar'] ?? '') !== 'QRIS') {
+            return redirect()->to('/user/detail/' . $pesananId)
+                ->with('error', 'Unggah bukti transfer hanya berlaku untuk metode pembayaran QRIS.');
+        }
+
+        // Cegah unggah bukti bayar sebelum kurir menimbang cucian agar nominal tidak salah
+        if (($pesanan['status_pesanan'] ?? '') === 'Menunggu Penjemputan') {
+            return redirect()->to('/user/detail/' . $pesananId)
+                ->with('error', 'Cucian belum ditimbang. Tunggu notifikasi total akhir sebelum membayar QRIS.');
+        }
+
+        $fileBukti = $this->request->getFile('bukti_bayar');
+        if (!$fileBukti || $fileBukti->getError() === UPLOAD_ERR_NO_FILE) {
+            return redirect()->to('/user/detail/' . $pesananId)
+                ->with('error', 'Silakan pilih foto bukti transfer QRIS terlebih dahulu.');
+        }
+
+        // Validasi & simpan gambar secara aman
+        $hasilUpload = $this->simpanFotoAman($fileBukti, 'qris');
+        if ($hasilUpload['error'] !== null) {
+            return redirect()->to('/user/detail/' . $pesananId)
+                ->with('error', $hasilUpload['error']);
+        }
+
+        // Simpan path bukti bayar baru ke kolom `bukti_bayar` pada tabel `pesanan`
+        $berhasilUpdate = $pesananModel->update($pesananId, [
+            'bukti_bayar' => $hasilUpload['path'],
+        ]);
+
+        if (!$berhasilUpdate) {
+            $this->hapusFileJikaAda($hasilUpload['path']);
+            return redirect()->to('/user/detail/' . $pesananId)
+                ->with('error', 'Gagal menyimpan bukti pembayaran ke database. Silakan coba lagi.');
+        }
+
+        // Hapus file bukti lama jika pelanggan mengunggah ulang foto pengganti
+        if (!empty($pesanan['bukti_bayar'])) {
+            $this->hapusFileJikaAda((string) $pesanan['bukti_bayar']);
+        }
+
+        return redirect()->to('/user/detail/' . $pesananId)
+            ->with('success', 'Bukti pembayaran QRIS berhasil diunggah! Silakan klik tombol Konfirmasi ke WhatsApp Admin.');
+    }
+
+    // =========================================================================
+    // 6. MENAMPILKAN HALAMAN RIWAYAT PESANAN (/user/riwayat)
+    // =========================================================================
+    public function riwayat()
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu.');
+        }
+
+        $userId       = (int) session()->get('user_id');
+        $pesananModel = new PesananModel();
+
+        // Ambil seluruh riwayat pesanan milik user yang login, urutkan dari terbaru
+        $daftarPesanan = $pesananModel->where('user_id', $userId)
+                                      ->orderBy('id', 'DESC')
+                                      ->findAll();
+
+        $data = [
+            'nama_user'      => (string) session()->get('nama'),
+            'daftar_pesanan' => $daftarPesanan,
+        ];
+
+        return view('user/riwayat', $data);
+    }
+
+    // =========================================================================
+    // 7. MENAMPILKAN HALAMAN PROFIL PELANGGAN (/user/profil)
+    // =========================================================================
+    public function profil()
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu.');
+        }
+
+        $userId    = (int) session()->get('user_id');
+        $userModel = new UserModel();
+
+        // Ambil data profil tanpa kolom password demi keamanan
+        $user = $userModel->select('id, nama, email, no_whatsapp, alamat_default')
+                          ->find($userId);
+
+        if (!$user) {
+            return redirect()->to('/auth/logout');
+        }
+
+        $data = [
+            'nama_user' => (string) session()->get('nama'),
+            'user'      => $user,
+        ];
+
+        return view('user/profil', $data);
+    }
+
+    // =========================================================================
+    // 8. MEMPERBARUI DATA PROFIL PELANGGAN (/user/profil/update)
+    // =========================================================================
+    public function updateProfil()
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Sesi Anda telah berakhir.');
+        }
+
+        $userId        = (int) session()->get('user_id');
+        $nama          = trim((string) $this->request->getPost('nama'));
+        $noWaRaw       = trim((string) $this->request->getPost('no_whatsapp'));
+        $alamatDefault = trim((string) $this->request->getPost('alamat_default'));
+
+        if ($nama === '' || mb_strlen($nama) < 3) {
+            return redirect()->to('/user/profil')->withInput()
+                ->with('error', 'Nama lengkap wajib diisi minimal 3 karakter.');
+        }
+
+        // Normalisasi nomor WhatsApp (hanya angka, awalan 0 diubah menjadi 62)
+        $noWaAngka = preg_replace('/[^0-9]/', '', $noWaRaw);
+        if (str_starts_with($noWaAngka, '0')) {
+            $noWaAngka = '62' . substr($noWaAngka, 1);
+        }
+
+        if (strlen($noWaAngka) < 10 || strlen($noWaAngka) > 15) {
+            return redirect()->to('/user/profil')->withInput()
+                ->with('error', 'Format nomor WhatsApp tidak valid (10–15 digit angka).');
+        }
+
+        $userModel = new UserModel();
+
+        // Pastikan nomor WhatsApp tidak dipakai akun lain
+        $duplikatWa = $userModel->where('no_whatsapp', $noWaAngka)
+                                ->where('id !=', $userId)
+                                ->first();
+        if ($duplikatWa) {
+            return redirect()->to('/user/profil')->withInput()
+                ->with('error', 'Nomor WhatsApp tersebut sudah terdaftar pada akun lain.');
+        }
+
+        $berhasil = $userModel->update($userId, [
+            'nama'           => $nama,
+            'no_whatsapp'    => $noWaAngka,
+            'alamat_default' => $alamatDefault,
+        ]);
+
+        if (!$berhasil) {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Gagal memperbarui profil. Silakan coba lagi.');
+        }
+
+        // Perbarui nama pada sesi aktif agar sapaan di header langsung berubah
+        session()->set('nama', $nama);
+
+        return redirect()->to('/user/profil')
+            ->with('success', 'Data profil dan alamat default berhasil disimpan.');
+    }
+
+    // =========================================================================
+    // 9. MEMPERBARUI KATA SANDI PELANGGAN (/user/profil/password)
+    // =========================================================================
+    public function updatePassword()
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('/')->with('error', 'Sesi Anda telah berakhir.');
+        }
+
+        $userId             = (int) session()->get('user_id');
+        $passwordLama       = (string) $this->request->getPost('password_lama');
+        $passwordBaru       = (string) $this->request->getPost('password_baru');
+        $konfirmasiPassword = (string) $this->request->getPost('konfirmasi_password');
+
+        if ($passwordLama === '' || $passwordBaru === '' || $konfirmasiPassword === '') {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Semua kolom kata sandi wajib diisi.');
+        }
+
+        if (strlen($passwordBaru) < 6) {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Kata sandi baru minimal harus 6 karakter.');
+        }
+
+        if (!hash_equals($passwordBaru, $konfirmasiPassword)) {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Konfirmasi kata sandi baru tidak cocok.');
+        }
+
+        $userModel = new UserModel();
+        $user      = $userModel->find($userId);
+
+        if (!$user || !password_verify($passwordLama, (string) $user['password'])) {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Kata sandi lama yang Anda masukkan salah.');
+        }
+
+        $berhasil = $userModel->update($userId, [
+            'password' => password_hash($passwordBaru, PASSWORD_DEFAULT),
+        ]);
+
+        if (!$berhasil) {
+            return redirect()->to('/user/profil')
+                ->with('error', 'Gagal mengganti kata sandi. Silakan coba lagi.');
+        }
+
+        // Regenerasi ID sesi setelah perubahan kredensial
+        session()->regenerate(true);
+
+        return redirect()->to('/user/profil')
+            ->with('success', 'Kata sandi akun berhasil diperbarui.');
+    }
+
+    // =========================================================================
+    // 10. FUNGSI BANTUAN VALIDASI & SIMPAN FOTO UNGGAHAN SECARA AMAN
+    // =========================================================================
+    private function simpanFotoAman($file, string $awalan): array
+    {
+        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return ['path' => null, 'error' => null];
+        }
+
+        if (!$file->isValid() || $file->hasMoved()) {
+            return ['path' => null, 'error' => 'Gagal mengunggah foto ' . $awalan . '. Pastikan ukuran file tidak terlalu besar.'];
+        }
+
+        // Batasi ukuran maksimal 3 MB
+        if ($file->getSize() > 3145728) {
+            return ['path' => null, 'error' => 'Ukuran foto ' . $awalan . ' maksimal 3 MB.'];
+        }
+
+        $mimeAsli      = $file->getMimeType();
+        $mimeDiizinkan = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!in_array($mimeAsli, $mimeDiizinkan, true)) {
+            return ['path' => null, 'error' => 'Format foto ' . $awalan . ' harus berupa JPG, PNG, atau WEBP.'];
+        }
+
+        if (@getimagesize($file->getTempName()) === false) {
+            return ['path' => null, 'error' => 'File foto ' . $awalan . ' rusak atau bukan gambar yang valid.'];
+        }
+
+        $folderTujuan = FCPATH . 'uploads/pesanan';
+        if (!is_dir($folderTujuan)) {
+            mkdir($folderTujuan, 0755, true);
+        }
+
+        $namaFileBaru = $awalan . '_' . $file->getRandomName();
+        $file->move($folderTujuan, $namaFileBaru);
+
+        return [
+            'path'  => 'uploads/pesanan/' . $namaFileBaru,
+            'error' => null,
+        ];
+    }
+
+    private function hapusFileJikaAda(?string $relativePath): void
+    {
+        if ($relativePath !== null && $relativePath !== '') {
+            $fullPath = FCPATH . $relativePath;
+            if (is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+        }
     }
 }
-    

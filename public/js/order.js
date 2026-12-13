@@ -230,12 +230,13 @@ document.addEventListener('DOMContentLoaded', function () {
     renderKeranjangDanTotal();
 
     // =========================================================================
-    // B. BAGIAN 2: PENCARIAN JALAN / GEDUNG (OPSI 1 GRATIS) + GPS + MAPS
+    // B. BAGIAN 2: PENCARIAN ALAMAT + GPS OTOMATIS + TEMPEL LINK GOOGLE MAPS
     // =========================================================================
-    const cariLokasiMaps      = document.getElementById('cariLokasiMaps');
+    const cariLokasiMaps       = document.getElementById('cariLokasiMaps');
     const hasilPencarianLokasi = document.getElementById('hasilPencarianLokasi');
     const statusLokasiMaps     = document.getElementById('statusLokasiMaps');
     const btnGunakanLokasiGps  = document.getElementById('btnGunakanLokasiGps');
+    const alamatPickupTextarea = document.getElementById('alamat_pickup');
 
     const selectedMapsPreview  = document.getElementById('selectedMapsPreview');
     const teksTitikTerpilih    = document.getElementById('teksTitikTerpilih');
@@ -253,23 +254,59 @@ document.addEventListener('DOMContentLoaded', function () {
         return 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
     }
 
+    // Mengekstrak koordinat jika pengguna menempelkan angka koordinat atau URL Google Maps
+    function ekstrakKoordinatDariTeks(teks) {
+        const nilai = String(teks || '').trim();
+        if (!nilai) return null;
+
+        // 1. Cek pola koordinat langsung, contoh: -6.9932, 110.4203
+        const polaKoordinat = /^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/;
+        const cocokKoordinat = nilai.match(polaKoordinat);
+        if (cocokKoordinat) {
+            return { lat: Number(cocokKoordinat[1]), lon: Number(cocokKoordinat[2]) };
+        }
+
+        // 2. Cek pola URL Google Maps dengan @lat,lon atau ?q=lat,lon atau !3dlat!4dlon
+        const polaUrlAt = /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/;
+        const polaUrlQ  = /[?&](?:q|query|ll)=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i;
+        const polaUrl3d = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/;
+
+        const cocokUrl = nilai.match(polaUrlAt) || nilai.match(polaUrlQ) || nilai.match(polaUrl3d);
+        if (cocokUrl) {
+            return { lat: Number(cocokUrl[1]), lon: Number(cocokUrl[2]) };
+        }
+
+        return null;
+    }
+
     // Menyimpan titik koordinat dan menampilkan tombol langsung ke Google Maps
-    function tetapkanTitikLokasi(labelLokasi, lat, lon) {
+    function tetapkanTitikLokasi(labelLokasi, lat, lon, customMapsUrl) {
         const latNum = Number(lat);
         const lonNum = Number(lon);
-        if (Number.isNaN(latNum) || Number.isNaN(lonNum)) return;
+        const punyaKoordinatValid = !Number.isNaN(latNum) && !Number.isNaN(lonNum) &&
+                                    latNum >= -90 && latNum <= 90 && lonNum >= -180 && lonNum <= 180;
 
-        const mapsUrl = buatLinkGoogleMaps(latNum, lonNum);
+        if (!punyaKoordinatValid && !customMapsUrl) return;
+
+        const mapsUrl = punyaKoordinatValid ? buatLinkGoogleMaps(latNum, lonNum) : customMapsUrl;
 
         if (cariLokasiMaps && labelLokasi) {
             cariLokasiMaps.value = labelLokasi;
         }
-        if (latitudeInput) latitudeInput.value = String(latNum);
-        if (longitudeInput) longitudeInput.value = String(lonNum);
-        if (linkGoogleMapsInput) linkGoogleMapsInput.value = mapsUrl;
+        if (latitudeInput) {
+            latitudeInput.value = punyaKoordinatValid ? String(latNum) : '';
+        }
+        if (longitudeInput) {
+            longitudeInput.value = punyaKoordinatValid ? String(lonNum) : '';
+        }
+        if (linkGoogleMapsInput) {
+            linkGoogleMapsInput.value = mapsUrl;
+        }
 
         if (teksTitikTerpilih) {
-            teksTitikTerpilih.textContent = (labelLokasi || 'Lokasi terpilih') + ' (' + latNum.toFixed(6) + ', ' + lonNum.toFixed(6) + ')';
+            teksTitikTerpilih.textContent = punyaKoordinatValid
+                ? (labelLokasi || 'Lokasi terpilih') + ' (' + latNum.toFixed(6) + ', ' + lonNum.toFixed(6) + ')'
+                : (labelLokasi || 'Tautan Google Maps tersimpan');
         }
         if (linkBukaGoogleMaps) {
             linkBukaGoogleMaps.href = mapsUrl;
@@ -283,8 +320,32 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Mencari daftar saran jalan/gedung/tempat menggunakan layanan gratis Photon (berbasis OpenStreetMap)
-    // Diprioritaskan di sekitar Semarang & Jawa Tengah
+    // Menerjemahkan koordinat GPS menjadi nama jalan/desa/kecamatan (Reverse Geocoding gratis)
+    async function ambilNamaAlamatDariGps(lat, lon) {
+        const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+                    encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon) + '&accept-language=id';
+
+        try {
+            const response = await fetch(url);
+            if (!response.ok) return null;
+
+            const data = await response.json();
+            const addr = data.address || {};
+
+            const bagianAlamat = [
+                addr.road || addr.pedestrian || addr.residential || '',
+                addr.village || addr.suburb || addr.neighbourhood || '',
+                addr.city_district || addr.district || '',
+                addr.city || addr.town || addr.county || ''
+            ].filter(Boolean);
+
+            return bagianAlamat.length > 0 ? bagianAlamat.join(', ') : (data.display_name || null);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    // Mencari daftar saran jalan/gedung/desa menggunakan layanan gratis Photon (seluruh Indonesia)
     async function cariSaranLokasi(kataKunci) {
         if (!hasilPencarianLokasi || !statusLokasiMaps) return;
 
@@ -295,13 +356,25 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        statusLokasiMaps.textContent = 'Mencari lokasi jalan / gedung...';
+        // 1. Cek jika pengguna menempelkan koordinat atau tautan dari aplikasi Google Maps
+        const hasilKoordinat = ekstrakKoordinatDariTeks(queryBersih);
+        if (hasilKoordinat) {
+            tetapkanTitikLokasi('Titik Koordinat Google Maps', hasilKoordinat.lat, hasilKoordinat.lon);
+            statusLokasiMaps.textContent = 'Koordinat dari tautan Google Maps berhasil dikenali!';
+            return;
+        }
 
-        // Fokus pencarian ke sekitar Semarang (-6.9932, 110.4203)
-        const queryLengkap = queryBersih.toLowerCase().includes('semarang')
-            ? queryBersih
-            : queryBersih + ' Semarang';
-        const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(queryLengkap) + '&lat=-6.9932&lon=110.4203&limit=6';
+        // 2. Cek jika pengguna menempelkan tautan pendek share Google Maps (maps.app.goo.gl)
+        if (/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps|maps\.google\.com)\//i.test(queryBersih)) {
+            tetapkanTitikLokasi('Tautan Share Google Maps', NaN, NaN, queryBersih);
+            statusLokasiMaps.textContent = 'Tautan Google Maps tersimpan. Pastikan alamat lengkap ditulis di bawah.';
+            return;
+        }
+
+        statusLokasiMaps.textContent = 'Mencari lokasi jalan / kelurahan / tempat...';
+
+        // Pencarian global tanpa paksaan nama kota tertentu agar seluruh daerah bisa ditemukan
+        const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(queryBersih) + '&lat=-6.9932&lon=110.4203&limit=6';
 
         try {
             const response = await fetch(url);
@@ -314,9 +387,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (features.length === 0) {
                 hasilPencarianLokasi.innerHTML =
-                    '<div class="autocomplete-item"><span class="autocomplete-main">Lokasi tidak ditemukan</span><span class="autocomplete-sub">Coba ketik nama jalan, kelurahan, atau gedung yang lebih spesifik.</span></div>';
+                    '<div class="autocomplete-item"><span class="autocomplete-main">Lokasi tidak ditemukan di peta</span><span class="autocomplete-sub">Gunakan tombol "📍 Lokasi Saya", tempel link Share Google Maps, atau tulis alamat lengkap di bawah.</span></div>';
                 hasilPencarianLokasi.hidden = false;
-                statusLokasiMaps.textContent = 'Tidak ada saran cocok. Anda tetap bisa isi alamat lengkap di bawah atau pakai tombol Lokasi Saya.';
+                statusLokasiMaps.textContent = 'Tidak ada saran cocok. Anda bisa tempel link Share Google Maps atau pakai tombol Lokasi Saya.';
                 return;
             }
 
@@ -389,7 +462,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Mengambil koordinat GPS perangkat saat tombol "Lokasi Saya" diklik
+    // Mengambil koordinat GPS HP secara otomatis saat tombol "📍 Lokasi Saya" diklik
     if (btnGunakanLokasiGps) {
         btnGunakanLokasiGps.addEventListener('click', function () {
             if (!navigator.geolocation) {
@@ -400,28 +473,41 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (statusLokasiMaps) {
-                statusLokasiMaps.textContent = 'Mengambil titik GPS Anda...';
+                statusLokasiMaps.textContent = 'Mengambil titik GPS Anda... Pastikan GPS/Lokasi di HP sudah aktif.';
             }
 
             navigator.geolocation.getCurrentPosition(
-                function (posisi) {
+                async function (posisi) {
                     const lat = posisi.coords.latitude;
                     const lon = posisi.coords.longitude;
-                    const labelGps = cariLokasiMaps && cariLokasiMaps.value.trim()
-                        ? cariLokasiMaps.value.trim()
-                        : 'Lokasi GPS Saat Ini';
 
-                    tetapkanTitikLokasi(labelGps, lat, lon);
+                    // Tetapkan titik koordinat terlebih dahulu agar langsung siap
+                    tetapkanTitikLokasi('Mencari nama jalan dari GPS...', lat, lon);
                     if (statusLokasiMaps) {
-                        statusLokasiMaps.textContent = 'Koordinat GPS berhasil diambil dan terhubung ke Google Maps.';
+                        statusLokasiMaps.textContent = 'Koordinat GPS didapat! Menerjemahkan nama jalan...';
+                    }
+
+                    // Ambil nama jalan/kelurahan otomatis dari koordinat GPS
+                    const namaAlamatGps = await ambilNamaAlamatDariGps(lat, lon);
+                    const labelFinal = namaAlamatGps || 'Lokasi GPS Saat Ini';
+
+                    tetapkanTitikLokasi(labelFinal, lat, lon);
+
+                    // Jika kotak alamat lengkap masih kosong, bantu isikan otomatis dari hasil GPS
+                    if (alamatPickupTextarea && alamatPickupTextarea.value.trim() === '' && namaAlamatGps) {
+                        alamatPickupTextarea.value = namaAlamatGps;
+                    }
+
+                    if (statusLokasiMaps) {
+                        statusLokasiMaps.textContent = 'Lokasi GPS otomatis tersimpan dan terhubung ke Google Maps!';
                     }
                 },
                 function () {
                     if (statusLokasiMaps) {
-                        statusLokasiMaps.textContent = 'Izin lokasi ditolak atau GPS belum aktif. Silakan ketik nama jalan/gedung atau isi alamat lengkap.';
+                        statusLokasiMaps.textContent = 'Izin lokasi ditolak atau GPS HP belum dinyalakan. Nyalakan Lokasi di HP lalu coba lagi.';
                     }
                 },
-                { enableHighAccuracy: true, timeout: 10000 }
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
             );
         });
     }

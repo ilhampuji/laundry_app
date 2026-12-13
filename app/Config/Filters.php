@@ -34,6 +34,9 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+
+        // filter buatan sendiri agar bisa dipanggil dengan nama 'auth' di Routes.php
+        'auth'          => \App\Filters\AuthFilter::class,
     ];
 
     /**

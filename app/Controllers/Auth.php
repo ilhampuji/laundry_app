@@ -2,50 +2,49 @@
 
 namespace App\Controllers;
 
-// memanggil usermodel agar controler ini bisa membaca & menyimpan data ke rabel 'user'
+// Memanggil UserModel agar controller ini bisa membaca & menyimpan data ke tabel 'users'
 use App\Models\UserModel;
 
 class Auth extends BaseController
 {
     // =========================================
-    // 1. MENAMPILKAN HALAMAN MASUK & DAFTAR 
+    // 1. MENAMPILKAN HALAMAN MASUK & DAFTAR
     // =========================================
     public function index()
     {
-        // cek apakah penguuna sudah login sebelumnya menggunakan session
-        if (session()->get('isLoggedIn')){
-            // jika sudah login, diarahkan langsung sesuai perannya (role)
-            // login super admin di arahkan ke super admin
-            // login admin ke admin
-            // login user ke user
-            // login kurir ke kurir
+        // Cek apakah pengguna sudah login sebelumnya menggunakan session
+        if (session()->get('isLoggedIn')) {
+            // Jika sudah login, arahkan langsung sesuai perannya (role)
             return $this->arahkanSesuaiRole(session()->get('role'));
         }
-        // jika belum login tampilannya app/Views/auth/login.php
+
+        // Jika belum login, tampilkan halaman app/Views/auth/login.php
         return view('auth/login');
     }
 
-     // =================================================
-     // 2. MEMPEROSES PENDAFTARAN AKUN BARU (TAB DAFTAR)
-     // =================================================
+    // =================================================
+    // 2. MEMPROSES PENDAFTARAN AKUN BARU (TAB DAFTAR)
+    // =================================================
     public function prosesDaftar()
     {
-        // Menyiapkan aturan validasi input dari form Daftar (menggunakan format array agar bebas salah spasi)
+        // Menyiapkan aturan validasi input dari form Daftar
         $aturanValidasi = [
             'nama' => [
-                'rules'  => ['required', 'min_length[3]'],
+                'rules'  => ['required', 'min_length[3]', 'max_length[100]'],
                 'errors' => [
                     'required'   => 'Nama lengkap wajib diisi.',
-                    'min_length' => 'Nama minimal terdiri dari 3 huruf.'
+                    'min_length' => 'Nama minimal terdiri dari 3 huruf.',
+                    'max_length' => 'Nama maksimal 100 karakter.'
                 ]
             ],
             'no_whatsapp' => [
                 // is_unique[users.no_whatsapp] mengecek ke Supabase apakah nomor sudah terdaftar
-                'rules'  => ['required', 'numeric', 'min_length[10]', 'is_unique[users.no_whatsapp]'],
+                'rules'  => ['required', 'numeric', 'min_length[10]', 'max_length[15]', 'is_unique[users.no_whatsapp]'],
                 'errors' => [
                     'required'   => 'Nomor WhatsApp wajib diisi.',
                     'numeric'    => 'Nomor WhatsApp hanya boleh berisi angka.',
                     'min_length' => 'Nomor WhatsApp minimal 10 digit.',
+                    'max_length' => 'Nomor WhatsApp maksimal 15 digit.',
                     'is_unique'  => 'Nomor WhatsApp ini sudah terdaftar, silakan langsung Masuk.'
                 ]
             ],
@@ -65,7 +64,8 @@ class Auth extends BaseController
                 ]
             ]
         ];
-       // Jalankan pengecekan validasi. Jika ada yang tidak sesuai aturan:
+
+        // Jalankan pengecekan validasi. Jika ada yang tidak sesuai aturan:
         if (!$this->validate($aturanValidasi)) {
             // Kembalikan ke halaman login, bawa pesan errornya, dan buka otomatis tab 'daftar'
             return redirect()->to('/')->withInput()
@@ -73,17 +73,17 @@ class Auth extends BaseController
                 ->with('active_tab', 'daftar');
         }
 
-        // Mengambil data yang diketik pengguna dari form HTML (method POST)
-        $nama       = $this->request->getPost('nama');
-        $noWhatsapp = $this->request->getPost('no_whatsapp');
-        $emailInput = $this->request->getPost('email');
-        $password   = $this->request->getPost('password');
+        // Mengambil dan merapikan data yang diketik pengguna dari form HTML (method POST)
+        $nama       = trim((string) $this->request->getPost('nama'));
+        $noWhatsapp = trim((string) $this->request->getPost('no_whatsapp'));
+        $emailInput = strtolower(trim((string) $this->request->getPost('email')));
+        $password   = (string) $this->request->getPost('password');
 
         // PENTING UNTUK POSTGRESQL:
         // Jika email dikosongkan, ubah string kosong '' menjadi NULL asli agar tidak bentrok dengan aturan UNIQUE
-        $email = !empty($emailInput) ? $emailInput : null;
+        $email = ($emailInput !== '') ? $emailInput : null;
 
-        // Enkripsi (acak) password menggunakan algoritma BCRYPT standar keamanan PHP
+        // Enkripsi (acak) password menggunakan algoritma standar keamanan PHP (BCRYPT)
         $passwordTerenkripsi = password_hash($password, PASSWORD_DEFAULT);
 
         // Memanggil UserModel dan menyimpan data baru ke tabel 'users' di Supabase
@@ -93,44 +93,46 @@ class Auth extends BaseController
             'no_whatsapp' => $noWhatsapp,
             'email'       => $email,
             'password'    => $passwordTerenkripsi,
-            'role'        => 'user' // Pendaftar dari halaman ini otomatis berstatus pelanggan ('user')
+            'role'        => 'user' // Pendaftar dari halaman ini otomatis dikunci sebagai pelanggan ('user')
         ]);
 
         // Arahkan kembali ke halaman Masuk dengan pesan sukses berwarna hijau
         return redirect()->to('/')->with('success', 'Pendaftaran berhasil! Silakan masuk menggunakan akun baru Anda.');
-    } 
+    }
 
     // =========================================================================
     // 3. MEMPROSES LOGIN PENGGUNA (TAB MASUK)
     // =========================================================================
     public function prosesLogin()
     {
-        // mengambil input identitas (bisa beerupa email atau no whaatsapp) dan passwoard
-        $loginId    = trim($this->request->getPost('login_id'));
-        $password   = $this->request->getPost('password');
-        
-        // validasi sederhana agar tidak kosong 
-        if (empty($loginId) || empty($password)) {
-            return redirect()->to('/')->with('error', 'Email/No WhatsApp dan Password wajib diisi');
+        // Mengambil input identitas (bisa berupa email atau no whatsapp) dan password
+        $loginId  = trim((string) $this->request->getPost('login_id'));
+        $password = (string) $this->request->getPost('password');
+
+        // Validasi sederhana agar tidak kosong
+        if ($loginId === '' || $password === '') {
+            return redirect()->to('/')->with('error', 'Email/No. WhatsApp dan Password wajib diisi.');
         }
 
-        // mencari data pengguna di tabel 'user' supabase berdasarkan email atau no wa
-        $userModel  = new UserModel();
-        $user       = $userModel->where('email', $loginId)
-                                ->orWhere('no_whatsapp', $loginId)
-                                ->first();
+        // Mencari data pengguna di tabel 'users' Supabase berdasarkan email atau no WhatsApp
+        $userModel = new UserModel();
+        $user      = $userModel->where('email', strtolower($loginId))
+                               ->orWhere('no_whatsapp', $loginId)
+                               ->first();
 
-        // jika data akun tidak ditemukan di database
-        if (!$user) {
-            return redirect()->to('/')->withInput()->with('error', 'Akun dengan Email atau No. WhatsApp tersebut tidak ditemukan.');
+        // PERBAIKAN KEAMANAN:
+        // Pastikan akun ditemukan DAN password cocok dengan hash di database
+        // Pesan error disamakan agar orang luar tidak bisa menebak akun mana yang terdaftar
+        if (!$user || !password_verify($password, $user['password'])) {
+            return redirect()->to('/')->withInput()
+                ->with('error', 'Email/No. WhatsApp atau password salah.');
         }
 
-        // mencocokkan password ketikan pengguna dengan password terenkripsi di database
-        if (!$user) {
-            return redirect()->to('/')->withInput()->with('error', 'Akun dengan Email atau No. WhatsApp tersebut tidak ditemukan.');
-        }
+        // PERBAIKAN KEAMANAN:
+        // Ganti ID sesi lama dengan ID sesi baru setelah login berhasil (mencegah session fixation)
+        session()->regenerate(true);
 
-        // JIKA LOGIN BERHASIL : simpan identitas pengguna dalam session browser
+        // Simpan identitas pengguna dalam session server
         session()->set([
             'user_id'     => $user['id'],
             'nama'        => $user['nama'],
@@ -140,7 +142,7 @@ class Auth extends BaseController
             'isLoggedIn'  => true
         ]);
 
-        // arahkan pengguna ke halaman dashboard sesuai peranya masing masing
+        // Arahkan pengguna ke halaman dashboard sesuai perannya masing-masing
         return $this->arahkanSesuaiRole($user['role']);
     }
 
@@ -149,20 +151,20 @@ class Auth extends BaseController
     // =========================================================================
     private function arahkanSesuaiRole($role)
     {
-        if ($role === 'super_admin' || $role === 'admin'){
+        if ($role === 'super_admin' || $role === 'admin') {
             return redirect()->to('/admin/dashboard');
-        } elseif ($role === 'kurir'){
+        } elseif ($role === 'kurir') {
             return redirect()->to('/kurir/tugas');
-            }else{
-            //default untuk pelanggan
+        } else {
+            // Default untuk pelanggan
             return redirect()->to('/user/home');
         }
     }
-    
+
     public function logout()
     {
-        // menghapus seluruh data sesi login dari browser dan kembali ke halaman awal
+        // Menghapus seluruh data sesi login dan kembali ke halaman awal
         session()->destroy();
         return redirect()->to('/')->with('success', 'Anda telah berhasil keluar dari sistem.');
     }
-    }
+}

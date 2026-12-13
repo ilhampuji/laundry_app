@@ -100,6 +100,17 @@ if (empty($satuanKilat) && !empty($layanan_satuan)) {
     <title>Beranda - Laundry Nasywa</title>
     <link rel="stylesheet" href="<?= base_url('css/home.css'); ?>">
 </head>
+<!-- Notifikasi Sukses / Error dari Proses Order atau Logout -->
+        <?php if (session()->getFlashdata('success')) : ?>
+            <div style="background:#dcfce7;color:#166534;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:13px;border:1px solid #bbf7d0;">
+                ✅ <?= esc((string) session()->getFlashdata('success')); ?>
+            </div>
+        <?php endif; ?>
+        <?php if (session()->getFlashdata('error')) : ?>
+            <div style="background:#fee2e2;color:#991b1b;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:13px;border:1px solid #fecaca;">
+                ⚠️ <?= esc((string) session()->getFlashdata('error')); ?>
+            </div>
+        <?php endif; ?>
 <body>
 
     <div class="app-container">
