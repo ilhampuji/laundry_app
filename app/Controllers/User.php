@@ -1,5 +1,6 @@
 <?php
 
+// Menentukan namespace agar controller ini sesuai struktur folder app/Controllers di CodeIgniter 4
 namespace App\Controllers;
 
 // Mengimpor model-model yang dibutuhkan oleh Controller User
@@ -7,6 +8,7 @@ use App\Models\LayananModel;
 use App\Models\PesananModel;
 use App\Models\DetailPesananModel;
 use App\Models\UserModel;
+use App\Models\PengaturanOutletModel;
 
 class User extends BaseController
 {
@@ -18,18 +20,21 @@ class User extends BaseController
     // =========================================================================
     public function home()
     {
+        // Pastikan pengguna sudah login sebelum membuka beranda
         if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu untuk mengakses beranda.');
         }
 
+        // Ambil ID pelanggan yang tersimpan di session aktif
         $userId       = (int) session()->get('user_id');
         $layananModel = new LayananModel();
 
-        // Ambil layanan kiloan dan satuan dari Supabase
+        // Ambil daftar layanan kategori 'kiloan' dari database Supabase
         $layananKiloan = $layananModel->where('kategori', 'kiloan')
                                       ->orderBy('id', 'ASC')
                                       ->findAll();
 
+        // Ambil daftar layanan kategori 'satuan' dari database Supabase
         $layananSatuan = $layananModel->where('kategori', 'satuan')
                                       ->orderBy('id', 'ASC')
                                       ->findAll();
@@ -38,11 +43,17 @@ class User extends BaseController
         $pesananModel = new PesananModel();
         $pesananAktif = $pesananModel->getPesananAktif($userId);
 
+        // Cek status operasional outlet saat ini (buka / penuh / tutup)
+        $outletModel  = new PengaturanOutletModel();
+        $statusOutlet = $outletModel->cekStatusOutlet();
+
+        // Bungkus semua data untuk dikirim ke view app/Views/user/home.php
         $data = [
             'nama_user'      => (string) session()->get('nama'),
             'layanan_kiloan' => $layananKiloan,
             'layanan_satuan' => $layananSatuan,
             'pesanan_aktif'  => $pesananAktif,
+            'status_outlet'  => $statusOutlet,
         ];
 
         return view('user/home', $data);
@@ -53,18 +64,27 @@ class User extends BaseController
     // =========================================================================
     public function order()
     {
+        // Pastikan pengguna sudah login sebelum membuka halaman order
         if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Silakan masuk terlebih dahulu untuk membuat pesanan.');
+        }
+
+        // Cegah akses halaman form order jika outlet sedang Penuh atau Tutup
+        $outletModel  = new PengaturanOutletModel();
+        $statusOutlet = $outletModel->cekStatusOutlet();
+        if (!$statusOutlet['boleh_order']) {
+            return redirect()->to('/user/home')->with('error', $statusOutlet['pesan']);
         }
 
         $userId       = (int) session()->get('user_id');
         $layananModel = new LayananModel();
         $userModel    = new UserModel();
 
-        // Ambil alamat & nomor WA tersimpan (tanpa kolom password)
+        // Ambil alamat & nomor WA tersimpan (tanpa mengambil kolom password)
         $user = $userModel->select('id, nama, no_whatsapp, alamat_default')
                           ->find($userId);
 
+        // Ambil seluruh daftar layanan dari Supabase
         $daftarLayanan = $layananModel->orderBy('kategori', 'ASC')
                                       ->orderBy('id', 'ASC')
                                       ->findAll();
@@ -85,8 +105,16 @@ class User extends BaseController
     // =========================================================================
     public function simpanOrder()
     {
+        // Pastikan pengguna masih memiliki sesi login yang sah
         if (!session()->get('isLoggedIn')) {
             return redirect()->to('/')->with('error', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+        }
+
+        // Proteksi server: tolak kiriman form jika outlet baru saja ditutup atau penuh
+        $outletModel  = new PengaturanOutletModel();
+        $statusOutlet = $outletModel->cekStatusOutlet();
+        if (!$statusOutlet['boleh_order']) {
+            return redirect()->to('/user/home')->with('error', $statusOutlet['pesan']);
         }
 
         // Ambil ID pelanggan langsung dari session aktif
@@ -103,6 +131,7 @@ class User extends BaseController
         $metodeBayar       = trim((string) $this->request->getPost('metode_pembayaran'));
         $catatanRaw        = trim((string) $this->request->getPost('catatan_pelanggan'));
 
+        // Ambil array item keranjang yang dikirim oleh order.js
         $layananIds        = $this->request->getPost('layanan_id');
         $kecepatanList     = $this->request->getPost('kecepatan');
         $jumlahKantongList = $this->request->getPost('jumlah_kantong');
@@ -113,7 +142,7 @@ class User extends BaseController
                 ->with('error', 'Alamat lengkap rumah & patokan wajib diisi minimal 5 karakter.');
         }
 
-        // Validasi format tanggal (YYYY-MM-DD) & tidak boleh tanggal lampau
+        // Validasi format tanggal (YYYY-MM-DD) & tidak boleh tanggal yang sudah lewat
         $objTanggal   = \DateTime::createFromFormat('Y-m-d', $tanggalPickup);
         $tanggalValid = $objTanggal && $objTanggal->format('Y-m-d') === $tanggalPickup;
         if (!$tanggalValid || $tanggalPickup < date('Y-m-d')) {
@@ -121,7 +150,7 @@ class User extends BaseController
                 ->with('error', 'Tanggal penjemputan tidak valid atau sudah terlewat.');
         }
 
-        // Whitelist sesi jam jemput
+        // Whitelist sesi jam penjemputan
         $jamDiizinkan = ['08:00 - 11:00', '13:00 - 16:00', '16:30 - 19:30'];
         if (!in_array($jamPickup, $jamDiizinkan, true)) {
             return redirect()->back()->withInput()
@@ -135,6 +164,7 @@ class User extends BaseController
                 ->with('error', 'Metode pembayaran tidak valid.');
         }
 
+        // Pastikan keranjang berisi minimal 1 item
         if (!is_array($layananIds) || count($layananIds) === 0) {
             return redirect()->back()->withInput()
                 ->with('error', 'Masukkan minimal 1 layanan ke keranjang cucian sebelum memesan.');
@@ -222,7 +252,7 @@ class User extends BaseController
             return redirect()->back()->withInput()->with('error', $hasilUploadTas['error']);
         }
 
-        // Susun catatan lengkap
+        // Susun catatan lengkap untuk kurir dan admin
         $bagianCatatan = [];
         if ($catatanRaw !== '') {
             $bagianCatatan[] = $catatanRaw;
@@ -233,6 +263,7 @@ class User extends BaseController
         }
         $catatanGabungan = implode(' | ', $bagianCatatan);
 
+        // Buat kode invoice unik secara kriptografis
         $kodeInvoice = 'INV-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
 
         $pesananData = [
@@ -243,6 +274,7 @@ class User extends BaseController
             'titik_maps'     => $linkGoogleMaps,
             'patokan_rumah'  => ($titikLokasi !== '') ? $titikLokasi : null,
             'foto_patokan'   => $hasilUploadPatokan['path'],
+            'foto_tas'       => $hasilUploadTas['path'],
             'tanggal_pickup' => $tanggalPickup,
             'jam_pickup'     => $jamPickup,
             'metode_bayar'   => $metodeBayar,
@@ -252,7 +284,7 @@ class User extends BaseController
             'status_pesanan' => 'Menunggu Penjemputan',
         ];
 
-        // Simpan dalam satu transaksi database atomik
+        // Simpan ke tabel `pesanan` dan `detail_pesanan` dalam satu transaksi atomik
         $db                 = \Config\Database::connect();
         $pesananModel       = new PesananModel();
         $detailPesananModel = new DetailPesananModel();
@@ -276,7 +308,7 @@ class User extends BaseController
                 ->with('error', 'Gagal menyimpan pesanan ke database. Silakan coba lagi.');
         }
 
-        // Setelah order tersimpan, arahkan langsung ke halaman detail pesanan tersebut
+        // Arahkan pelanggan langsung ke halaman detail pesanan yang baru dibuat
         return redirect()->to('/user/detail/' . $pesananId)
             ->with('success', 'Pesanan ' . $kodeInvoice . ' berhasil dibuat! Kurir akan segera menjemput.');
     }
@@ -293,7 +325,7 @@ class User extends BaseController
         $userId       = (int) session()->get('user_id');
         $pesananModel = new PesananModel();
 
-        // Kunci query dengan user_id sesi agar pelanggan tidak bisa membuka invoice orang lain (IDOR)
+        // Kunci query dengan user_id sesi untuk mencegah akses pesanan milik akun lain (IDOR)
         $pesanan = $pesananModel->where('id', $pesananId)
                                 ->where('user_id', $userId)
                                 ->first();
@@ -311,7 +343,7 @@ class User extends BaseController
                                    ->orderBy('detail_pesanan.id', 'ASC')
                                    ->findAll();
 
-        // Cek apakah cucian sudah ditimbang oleh kurir/admin
+        // Cek apakah cucian sudah ditimbang oleh Admin
         $sudahDitimbang = ($pesanan['status_pesanan'] !== 'Menunggu Penjemputan');
         foreach ($detailItems as $item) {
             if ($item['berat_aktual'] !== null && (float) $item['berat_aktual'] > 0) {
@@ -321,7 +353,7 @@ class User extends BaseController
         }
 
         // Susun tautan WhatsApp gratis (wa.me) untuk konfirmasi ke Admin setelah transfer QRIS
-        $totalTagihanTeks = 'Rp ' . number_format((int) $pesanan['total_harga'], 0, ',', '.');
+        $totalTagihanTeks  = 'Rp ' . number_format((int) $pesanan['total_harga'], 0, ',', '.');
         $pesanWaKonfirmasi = "Halo Admin Laundry Nasywa, saya *" . session()->get('nama') . "* ingin konfirmasi pembayaran QRIS untuk:\n"
             . "• Invoice: *" . $pesanan['kode_invoice'] . "*\n"
             . "• Total Tagihan: *" . $totalTagihanTeks . "*\n"
@@ -362,13 +394,13 @@ class User extends BaseController
                 ->with('error', 'Pesanan tidak ditemukan atau akses ditolak.');
         }
 
-        // Pastikan metode pembayaran pesanan ini memang QRIS
+        // Pastikan metode pembayaran pesanan ini adalah QRIS
         if (($pesanan['metode_bayar'] ?? '') !== 'QRIS') {
             return redirect()->to('/user/detail/' . $pesananId)
                 ->with('error', 'Unggah bukti transfer hanya berlaku untuk metode pembayaran QRIS.');
         }
 
-        // Cegah unggah bukti bayar sebelum kurir menimbang cucian agar nominal tidak salah
+        // Cegah unggah bukti bayar sebelum Admin menimbang cucian agar nominal tidak salah
         if (($pesanan['status_pesanan'] ?? '') === 'Menunggu Penjemputan') {
             return redirect()->to('/user/detail/' . $pesananId)
                 ->with('error', 'Cucian belum ditimbang. Tunggu notifikasi total akhir sebelum membayar QRIS.');

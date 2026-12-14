@@ -17,7 +17,7 @@ class Auth extends BaseController
             // Jika sudah login, arahkan langsung sesuai perannya (role)
             return $this->arahkanSesuaiRole(session()->get('role'));
         }
-
+        
         // Jika belum login, tampilkan halaman app/Views/auth/login.php
         return view('auth/login');
     }
@@ -167,4 +167,6 @@ class Auth extends BaseController
         session()->destroy();
         return redirect()->to('/')->with('success', 'Anda telah berhasil keluar dari sistem.');
     }
+
 }
+

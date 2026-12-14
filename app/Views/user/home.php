@@ -162,19 +162,28 @@ if (empty($satuanKilat) && !empty($layanan_satuan)) {
         <?php endif; ?>
 
         <!-- =============================================================== -->
-        <!-- 3. BANNER UTAMA & TOMBOL MULAI PESAN                            -->
+        <!-- 3. BANNER UTAMA & TOMBOL MULAI PESAN (TERKONEKSI STATUS OUTLET) -->
         <!-- =============================================================== -->
+        <?php $bolehOrder = (bool) ($status_outlet['boleh_order'] ?? true); ?>
         <section class="hero-banner">
             <div class="hero-text">
-                <h2>Cucian Menumpuk?</h2>
-                <p>Kurir kami siap menjemput ke depan pintu rumah Anda hari ini.</p>
-                <a href="<?= base_url('user/order'); ?>" class="btn-order-now">
-                    + Buat Pesanan Baru
-                </a>
+                <?php if ($bolehOrder) : ?>
+                    <h2>Cucian Menumpuk?</h2>
+                    <p>Kurir kami siap menjemput ke depan pintu rumah Anda hari ini.</p>
+                    <a href="<?= base_url('user/order'); ?>" class="btn-order-now">
+                        + Buat Pesanan Baru
+                    </a>
+                <?php else : ?>
+                    <h2><?= ($status_outlet['kode'] ?? '') === 'penuh' ? 'Kuota Laundry Penuh' : 'Outlet Sedang Tutup'; ?></h2>
+                    <p><?= esc((string) ($status_outlet['pesan'] ?? 'Pesanan sementara ditutup.')); ?></p>
+                    <span class="btn-order-now" style="background:#9ca3af;cursor:not-allowed;opacity:0.85;">
+                        ⛔ Pemesanan Ditutup Sementara
+                    </span>
+                <?php endif; ?>
             </div>
-            <div class="hero-icon">🧺</div>
+            <div class="hero-icon"><?= $bolehOrder ? '🧺' : '🔒'; ?></div>
         </section>
-
+        
         <!-- =============================================================== -->
         <!-- 4. DAFTAR LAYANAN & HARGA (SATU KOTAK PER KATEGORI SESUAI UI)   -->
         <!-- =============================================================== -->
