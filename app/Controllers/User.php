@@ -13,7 +13,7 @@ use App\Models\PengaturanOutletModel;
 class User extends BaseController
 {
     // Nomor WhatsApp Admin/Kasir Laundry Nasywa (format internasional tanpa tanda +)
-    private string $nomorWaAdmin = '6281234567890';
+    private string $nomorWaAdmin = '6289523327159';
 
     // =========================================================================
     // 1. MENAMPILKAN HALAMAN BERANDA PELANGGAN (/user/home)
